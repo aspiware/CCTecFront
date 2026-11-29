@@ -31,6 +31,7 @@ export class CustomerInfoComponent implements OnInit {
       name: 'Main Menu',
       options: [
         { name: 'Availability SMS', icon: 'message.badge' },
+        { name: 'Google Review SMS', icon: 'star.bubble' },
         { name: 'Survey SMS', icon: 'ellipsis.message' },
         { name: 'Share Mobile Link', icon: 'link' },
       ],
@@ -47,6 +48,9 @@ export class CustomerInfoComponent implements OnInit {
     this.job = this.modalParams.context;
     if (this.job?.hideSurveyActions) {
       this.mainMenu.options = this.mainMenu.options.filter((option) => option.name !== 'Survey SMS');
+    }
+    if (!this.job?.googleReviewSmsText) {
+      this.mainMenu.options = this.mainMenu.options.filter((option) => option.name !== 'Google Review SMS');
     }
     console.log('[CustomerInfoComponent]JOB', this.job);
   }
@@ -75,6 +79,16 @@ export class CustomerInfoComponent implements OnInit {
           return;
         }
         this.showAvailabilityLanguageMenu((event as any)?.object?.ios as UIView | undefined, availabilityRecipients);
+        break;
+      case 'Google Review SMS':
+        const reviewRecipients = this.getUniqueCustomerPhoneDigits();
+        if (!reviewRecipients.length) {
+          return;
+        }
+        this.showGoogleReviewLanguageMenu(
+          (event as any)?.object?.ios as UIView | undefined,
+          reviewRecipients
+        );
         break;
       case 'Survey SMS':
         const surveyRecipients = this.getUniqueCustomerPhoneDigits();
@@ -190,6 +204,21 @@ export class CustomerInfoComponent implements OnInit {
         availabilityAction.setValueForKey(UIImage.systemImageNamed('message.badge'), 'image');
         alert.addAction(availabilityAction);
 
+        if (this.job?.googleReviewSmsText) {
+          const googleReviewAction = UIAlertAction.actionWithTitleStyleHandler(
+            'Google Review',
+            UIAlertActionStyle.Default,
+            () => {
+              this.isCopyMenuOpen = false;
+              setTimeout(() => {
+                this.showGoogleReviewLanguageMenu(sourceView, phoneDigits);
+              }, 150);
+            }
+          );
+          googleReviewAction.setValueForKey(UIImage.systemImageNamed('star.bubble'), 'image');
+          alert.addAction(googleReviewAction);
+        }
+
         if (!this.job?.hideSurveyActions) {
           const messageAction = UIAlertAction.actionWithTitleStyleHandler(
             'Send Survey',
@@ -288,6 +317,82 @@ export class CustomerInfoComponent implements OnInit {
             this.settings?.spanishAvailabilityText ||
             'Hola, soy el tecnico de Xfinity, esta disponible para su cita?'
         );
+        this.isCopyMenuOpen = false;
+      }
+    );
+    spanishAction.setValueForKey(UIImage.systemImageNamed('message'), 'image');
+    alert.addAction(spanishAction);
+
+    alert.addAction(
+      UIAlertAction.actionWithTitleStyleHandler('Cancel', UIAlertActionStyle.Cancel, () => {
+        this.isCopyMenuOpen = false;
+      })
+    );
+
+    const popover = alert.popoverPresentationController;
+    if (popover) {
+      popover.sourceView = sourceView || viewController.view;
+      popover.sourceRect = sourceView
+        ? sourceView.bounds
+        : CGRectMake(
+          viewController.view.bounds.size.width / 2,
+          viewController.view.bounds.size.height / 2,
+          1,
+          1
+        );
+      popover.permittedArrowDirections = UIPopoverArrowDirection.Any;
+    }
+
+    viewController.presentViewControllerAnimatedCompletion(alert, true, null);
+  }
+
+  private showGoogleReviewLanguageMenu(
+    sourceView: UIView | undefined,
+    recipients: string | string[]
+  ): void {
+    const recipientsList = Array.isArray(recipients) ? recipients : [recipients];
+    if (!__IOS__ || !recipientsList.length) {
+      return;
+    }
+
+    this.isCopyMenuOpen = true;
+    this.lastCopyMenuTs = Date.now();
+
+    let viewController = Application.ios?.rootController;
+    while (
+      viewController &&
+      viewController.presentedViewController &&
+      !viewController.presentedViewController.beingDismissed
+    ) {
+      viewController = viewController.presentedViewController;
+    }
+    if (!viewController?.view) {
+      this.isCopyMenuOpen = false;
+      return;
+    }
+
+    const alert = UIAlertController.alertControllerWithTitleMessagePreferredStyle(
+      'Send Google Review SMS',
+      'Choose language',
+      UIAlertControllerStyle.ActionSheet
+    );
+
+    const englishAction = UIAlertAction.actionWithTitleStyleHandler(
+      'English',
+      UIAlertActionStyle.Default,
+      () => {
+        this.openSmsComposer(recipientsList, this.job.googleReviewSmsText.english);
+        this.isCopyMenuOpen = false;
+      }
+    );
+    englishAction.setValueForKey(UIImage.systemImageNamed('message'), 'image');
+    alert.addAction(englishAction);
+
+    const spanishAction = UIAlertAction.actionWithTitleStyleHandler(
+      'Spanish',
+      UIAlertActionStyle.Default,
+      () => {
+        this.openSmsComposer(recipientsList, this.job.googleReviewSmsText.spanish);
         this.isCopyMenuOpen = false;
       }
     );

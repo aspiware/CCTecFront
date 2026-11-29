@@ -780,6 +780,10 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
         english: `Hi ${customerName}, this is your Ezee Fiber technician. I have your appointment scheduled for today at ${appointmentTime}. Would it be okay if I came earlier, possibly now?`,
         spanish: `Hola ${customerName}, soy tu técnico de Ezee Fiber. Tengo tu cita programada para hoy a las ${appointmentTime}. ¿Estaría bien si llego más temprano, posiblemente ahora?`,
       },
+      googleReviewSmsText: {
+        english: `Hi ${customerName}, thank you for choosing Ezee Fiber! If you have a moment, we'd appreciate your feedback in a Google review: https://search.google.com/local/writereview?placeid=ChIJfWXOqmLLQIYR_y_HQflTGCA`,
+        spanish: `Hola ${customerName}, ¡gracias por elegir Ezee Fiber! Si tiene un momento, agradeceríamos sus comentarios en una reseña de Google: https://search.google.com/local/writereview?placeid=ChIJfWXOqmLLQIYR_y_HQflTGCA`,
+      },
       customer: {
         ...order.customer,
         homePhoneNumber: phones[0]?.value || null,
