@@ -9,6 +9,7 @@ import {
   EzeeOrderChargeUpdate,
   EzeeChargeOptionsResponse,
   EzeeAddOrderNoteResponse,
+  EzeeOrderCustomerResponse,
   EzeeOrderNotesResponse,
   EzeeFinalizeOrderResponse,
   EzeeFinalizeReason,
@@ -179,6 +180,15 @@ export class EzeeOrdersService {
     return this.httpClient.patch<any>(
       `${this.configService.getUrlBase()}/ezee-fiber/orders/${encodeURIComponent(number)}/charges`,
       { charges },
+      { headers }
+    ).pipe(timeout(20000));
+  }
+
+  public getOrderCustomer(number: string): Observable<EzeeOrderCustomerResponse> {
+    const token = getString('token', '');
+    const headers = new HttpHeaders({ Authorization: `Bearer ${token}` });
+    return this.httpClient.get<EzeeOrderCustomerResponse>(
+      `${this.configService.getUrlBase()}/ezee-fiber/orders/${encodeURIComponent(number)}/customer`,
       { headers }
     ).pipe(timeout(20000));
   }

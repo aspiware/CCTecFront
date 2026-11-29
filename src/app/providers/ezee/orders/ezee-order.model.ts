@@ -5,11 +5,11 @@ export interface EzeeContactMethod {
 }
 
 export interface EzeeCustomer {
-  subscriberNumber: string;
-  status: string;
+  subscriberNumber: string | null;
+  status: string | null;
   fullName: string;
   firstName: string;
-  lastName: string;
+  lastName: string | null;
   phones: EzeeContactMethod[];
   emails: EzeeContactMethod[];
   contactMethods: EzeeContactMethod[];
@@ -195,6 +195,16 @@ export interface EzeeAddOrderNoteResponse {
   error: boolean;
   data: {
     number: string;
+  };
+}
+
+export interface EzeeOrderCustomerResponse {
+  statusCode: number;
+  message: string;
+  error: boolean;
+  data: {
+    number: string;
+    customer: EzeeCustomer | null;
   };
 }
 

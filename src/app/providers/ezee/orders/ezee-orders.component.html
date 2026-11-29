@@ -129,6 +129,7 @@
 
               <MenuButton class="fas job-action-button"
                 [class.job-action-tapped]="isActionTapped(order, 'customer')"
+                [showSpinner]="isCustomerLoading(order)"
                 style="font-size: 14px; height: 70px; width: 100px; margin-right: 6" text="&#xf007;"
                 (tap)="markActionTap(order, 'customer'); showCustomer(order)">
               </MenuButton>

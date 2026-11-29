@@ -113,6 +113,7 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
   private readonly actionTapStates: Record<string, boolean> = {};
   private readonly actionTapTimers: Record<string, any> = {};
   private readonly addingNoteOrders = new Set<string>();
+  private readonly loadingCustomerOrders = new Set<string>();
   private readonly finalizingOrders = new Set<string>();
   private readonly updatingStatusOrders = new Set<string>();
   private timestampPhotoOrderNumber?: string;
@@ -725,7 +726,40 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
       return;
     }
     this.selectOrder(order);
+    this.withOrderCustomer(order, (orderWithCustomer) => this.openCustomerInfo(orderWithCustomer));
+  }
 
+  public isCustomerLoading(order: EzeeOrderListItem): boolean {
+    return this.loadingCustomerOrders.has(order.number);
+  }
+
+  private withOrderCustomer(
+    order: EzeeOrderListItem,
+    action: (orderWithCustomer: EzeeOrderListItem) => void
+  ): void {
+    if (order.workflowStatus === 'Completed') {
+      action(order);
+      return;
+    }
+    if (this.isCustomerLoading(order)) {
+      return;
+    }
+    this.loadingCustomerOrders.add(order.number);
+    this.cdr.markForCheck();
+    this.subscriptions.add(this.ordersService.getOrderCustomer(order.number).pipe(
+      finalize(() => {
+        this.loadingCustomerOrders.delete(order.number);
+        if (!this.subscriptions.closed) {
+          this.cdr.markForCheck();
+        }
+      })
+    ).subscribe({
+      next: ({ data }) => action({ ...order, customer: data.customer ?? order.customer }),
+      error: () => this.showUnavailable('Unable to load customer contact information.'),
+    }));
+  }
+
+  private openCustomerInfo(order: EzeeOrderListItem): void {
     const modalWidth = Math.min(380, Math.max(300, Screen.mainScreen.widthDIPs - 32));
     const modalHeight = Math.min(620, Math.max(420, Screen.mainScreen.heightDIPs - 120));
     const phones = order.customer?.phones || [];
@@ -779,21 +813,25 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
   }
 
   public callCustomer(order: EzeeOrderListItem): void {
-    const phone = order.customer?.phones?.[0]?.value;
-    if (!phone) {
-      this.showUnavailable('No phone number is available for this customer.');
-      return;
-    }
-    Utils.openUrl(`tel:${String(phone).replace(/[^\d+]/g, '')}`);
+    this.withOrderCustomer(order, ({ customer }) => {
+      const phone = customer?.phones?.[0]?.value;
+      if (!phone) {
+        this.showUnavailable('No phone number is available for this customer.');
+        return;
+      }
+      Utils.openUrl(`tel:${String(phone).replace(/[^\d+]/g, '')}`);
+    });
   }
 
   public emailCustomer(order: EzeeOrderListItem): void {
-    const email = order.customer?.emails?.[0]?.value;
-    if (!email) {
-      this.showUnavailable('No email address is available for this customer.');
-      return;
-    }
-    Utils.openUrl(`mailto:${encodeURIComponent(email)}`);
+    this.withOrderCustomer(order, ({ customer }) => {
+      const email = customer?.emails?.[0]?.value;
+      if (!email) {
+        this.showUnavailable('No email address is available for this customer.');
+        return;
+      }
+      Utils.openUrl(`mailto:${encodeURIComponent(email)}`);
+    });
   }
 
   public openMap(order: EzeeOrderListItem): void {
