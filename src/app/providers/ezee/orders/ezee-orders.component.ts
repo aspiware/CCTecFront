@@ -432,6 +432,10 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
       this.screenshotOrderNumber === order.number;
   }
 
+  public isOrderScreenshotLoading(order: EzeeOrderListItem): boolean {
+    return this.screenshotOrderNumber === order.number;
+  }
+
   private async captureContinuousPhotos(order: EzeeOrderListItem): Promise<void> {
     if (!order || this.continuousPhotoOrderNumber || this.isOrderMenuLoading(order)) {
       return;
