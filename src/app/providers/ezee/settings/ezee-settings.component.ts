@@ -86,7 +86,10 @@ export class EzeeSettingsComponent extends SettingsComponent {
   }
 
   public override openResidentialJobPrices(): void {
-    this.showPendingFeature('Pay Rate');
+    this.ezeeRouter.navigate([
+      '/ezee-tabs',
+      { outlets: { ezeeSettingsTab: ['pay-rate'] } },
+    ]);
   }
 
   public override openXhJobPrices(): void {

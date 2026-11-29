@@ -1,0 +1,66 @@
+<ActionBar class="action-bar" title="Pay Rate">
+  <ActionItem ios.position="right" [visibility]="isSaveLoading ? 'collapse' : 'visible'">
+    <StackLayout>
+      <MenuButton
+        id="ezee-pay-rate-menu-btn"
+        style="height: 48; width: 35; padding: 0; margin: 0;"
+        [useSFIcon]="true"
+        [sfIconName]="'ellipsis.circle'"
+        [isRightSide]="true"
+        [options]="mainMenuR.options"
+        (selected)="onSelectedMainMenuR($event)">
+      </MenuButton>
+    </StackLayout>
+  </ActionItem>
+  <ActionItem ios.position="right" [visibility]="isSaveLoading ? 'visible' : 'collapse'">
+    <ActivityIndicator [busy]="isSaveLoading" width="20" height="20"></ActivityIndicator>
+  </ActionItem>
+</ActionBar>
+
+<GridLayout
+  rows="*"
+  [class]="'container ' + (isDarkTheme ? 'theme-dark' : 'theme-light')"
+  (loaded)="onRootLoaded()"
+  (tap)="onContainerTap($event)">
+  <ScrollView row="0" #ratesScroll [height]="ratesScrollHeight" verticalAlignment="top">
+    <StackLayout class="content">
+      <StackLayout *ngIf="isLoading" class="loading-wrap">
+        <ActivityIndicator [busy]="true" width="28" height="28"></ActivityIndicator>
+      </StackLayout>
+
+      <StackLayout *ngIf="!isLoading && rates.length" class="card">
+        <GridLayout
+          *ngFor="let rate of rates; let i = index; trackBy: trackByPayItemId"
+          columns="*,auto"
+          class="rate-row"
+          [class.line-row]="i > 0">
+          <StackLayout col="0" verticalAlignment="middle" class="rate-copy">
+            <Label [text]="rate.name" class="item-name"></Label>
+            <Label
+              [text]="rate.code + (rate.payCode ? ' • ' + rate.payCode : '') + (rate.unitType ? ' • ' + rate.unitType : '')"
+              class="rate-meta">
+            </Label>
+          </StackLayout>
+          <GridLayout col="1" columns="auto,*" class="input-shell item-input-shell" (tap)="onInputTap()">
+            <Label col="0" class="currency-prefix" text="$"></Label>
+            <TextField
+              col="1"
+              class="custom-tf-inline item-price-input"
+              keyboardType="decimal"
+              hint="0.00"
+              [text]="rate.editableAmount"
+              (textChange)="onAmountChange(rate, $event)"
+              (tap)="onInputTap()"
+              (focus)="onAmountFocus(i)"
+              (blur)="onAmountBlur(rate)">
+            </TextField>
+          </GridLayout>
+        </GridLayout>
+      </StackLayout>
+
+      <StackLayout *ngIf="!isLoading && !rates.length" class="card empty-card">
+        <Label text="No pay rates are available." textWrap="true" class="empty-text"></Label>
+      </StackLayout>
+    </StackLayout>
+  </ScrollView>
+</GridLayout>

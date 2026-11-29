@@ -28,6 +28,7 @@ import { EzeeSettingsComponent } from './providers/ezee/settings/ezee-settings.c
 import { EzeeJobsComponent } from './providers/ezee/jobs/ezee-jobs.component';
 import { EzeeExpensesComponent } from './providers/ezee/expenses/ezee-expenses.component';
 import { EzeePayrollComponent } from './providers/ezee/settings/ezee-payroll.component';
+import { EzeePayRateComponent } from './providers/ezee/settings/ezee-pay-rate.component';
 import { ezeeProviderGuard, xfinityProviderGuard } from './shared/guards/provider-route.guard';
 
 export const routes: Routes = [
@@ -175,6 +176,11 @@ export const routes: Routes = [
         path: 'payroll',
         outlet: 'ezeeSettingsTab',
         component: EzeePayrollComponent,
+      },
+      {
+        path: 'pay-rate',
+        outlet: 'ezeeSettingsTab',
+        component: EzeePayRateComponent,
       },
     ],
   },

@@ -1,0 +1,37 @@
+@use '../../../residential-job-prices/residential-job-prices.component' as *;
+
+.loading-wrap {
+  padding: 36 0;
+}
+
+.rate-row {
+  min-height: 72;
+  padding: 12 0;
+}
+
+.rate-copy {
+  padding-right: 12;
+}
+
+.rate-meta {
+  margin-top: 4;
+  color: #7b8798;
+  font-size: 12;
+  text-transform: uppercase;
+}
+
+.empty-card {
+  padding: 28 20;
+}
+
+.empty-text {
+  color: #7b8798;
+  text-align: center;
+}
+
+.theme-dark .rate-meta,
+.ns-dark .rate-meta,
+.theme-dark .empty-text,
+.ns-dark .empty-text {
+  color: #aab5c5;
+}
