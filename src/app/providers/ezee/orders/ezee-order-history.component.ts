@@ -1,9 +1,11 @@
 import { ChangeDetectorRef, Component, NO_ERRORS_SCHEMA, OnDestroy, OnInit } from '@angular/core';
 import { ModalDialogParams, NativeScriptCommonModule } from '@nativescript/angular';
 import { Application, ObservableArray } from '@nativescript/core';
+import { finalize, Subscription } from 'rxjs';
 import { MenuEvent } from '../../../shared/components/menu-button';
 import { Item } from '../../../shared/components/menu-button/item';
 import { EzeeOrderListItem } from './ezee-order.model';
+import { EzeeOrdersService } from './ezee-orders.service';
 
 @Component({
   standalone: true,
@@ -23,6 +25,7 @@ export class EzeeOrderHistoryComponent implements OnInit, OnDestroy {
   public isLoading = false;
   public loadError = '';
   private appearanceChangedHandler?: () => void;
+  private readonly subscriptions = new Subscription();
 
   public mainMenu: Item = {
     name: 'Main Menu',
@@ -31,14 +34,15 @@ export class EzeeOrderHistoryComponent implements OnInit, OnDestroy {
 
   public constructor(
     private modalParams: ModalDialogParams,
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
+    private ordersService: EzeeOrdersService
   ) {
     this.job = this.modalParams.context || ({} as EzeeOrderListItem);
   }
 
   public ngOnInit(): void {
     this.syncTheme();
-    this.loadOrderNotes();
+    this.setOrderNotes(this.job?.notes ?? (this.job as any)?.note ?? (this.job as any)?.orderNotes);
     this.appearanceChangedHandler = () => {
       this.syncTheme();
       this.cdr.detectChanges();
@@ -47,6 +51,7 @@ export class EzeeOrderHistoryComponent implements OnInit, OnDestroy {
   }
 
   public ngOnDestroy(): void {
+    this.subscriptions.unsubscribe();
     if (this.appearanceChangedHandler) {
       Application.off(Application.systemAppearanceChangedEvent, this.appearanceChangedHandler);
     }
@@ -69,10 +74,7 @@ export class EzeeOrderHistoryComponent implements OnInit, OnDestroy {
     if (event?.index !== 0) {
       return;
     }
-    this.isRefreshingMainMenu = true;
-    this.loadOrderNotes();
-    this.isRefreshingMainMenu = false;
-    this.cdr.detectChanges();
+    this.refreshOrderNotes();
   }
 
   public getHistoryTitle(item: any): string {
@@ -106,6 +108,10 @@ export class EzeeOrderHistoryComponent implements OnInit, OnDestroy {
   }
 
   public getHistoryComment(item: any): string {
+    if (typeof item?.text === 'string' && /[\r\n]/.test(item.text)) {
+      return item.text.replace(/\r\n?/g, '\n').trim();
+    }
+
     let comment = String(
       item?.comment ?? item?.note ?? item?.text ?? item?.description ?? item?.value ?? ''
     );
@@ -124,7 +130,9 @@ export class EzeeOrderHistoryComponent implements OnInit, OnDestroy {
       .replace(/\n[ \t]+/g, '\n')
       .replace(/\n{3,}/g, '\n\n')
       .trim();
-    return this.restoreStructuredNoteLineBreaks(formattedComment);
+    return formattedComment.includes('\n')
+      ? formattedComment
+      : this.restoreStructuredNoteLineBreaks(formattedComment);
   }
 
   private restoreStructuredNoteLineBreaks(value: string): string {
@@ -174,8 +182,37 @@ export class EzeeOrderHistoryComponent implements OnInit, OnDestroy {
     return decoded;
   }
 
-  private loadOrderNotes(): void {
-    const rawNotes = this.job?.notes ?? (this.job as any)?.note ?? (this.job as any)?.orderNotes;
+  private refreshOrderNotes(): void {
+    if (!this.job?.number || this.isRefreshingMainMenu) {
+      return;
+    }
+    this.loadError = '';
+    this.isRefreshingMainMenu = true;
+    this.isLoading = this.jobHistoryList.length === 0;
+    this.cdr.detectChanges();
+
+    this.subscriptions.add(this.ordersService.getOrderNotes(this.job.number).pipe(
+      finalize(() => {
+        this.isRefreshingMainMenu = false;
+        this.isLoading = false;
+        if (!this.subscriptions.closed) {
+          this.cdr.detectChanges();
+        }
+      })
+    ).subscribe({
+      next: (response) => {
+        this.job.notes = response.data.notes;
+        this.setOrderNotes(response.data.notes);
+      },
+      error: () => {
+        if (!this.jobHistoryList.length) {
+          this.loadError = 'Unable to load the latest order notes.';
+        }
+      },
+    }));
+  }
+
+  private setOrderNotes(rawNotes: unknown): void {
     const notes = this.extractNotes(rawNotes).map((note) => {
       if (note && typeof note === 'object') {
         return note;

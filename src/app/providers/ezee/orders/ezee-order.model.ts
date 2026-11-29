@@ -41,7 +41,7 @@ export interface EzeeOrderNoteAuthor {
 export interface EzeeOrderNote {
   text: string;
   author: EzeeOrderNoteAuthor | null;
-  createdAt: string;
+  createdAt: string | null;
   editedBy: EzeeOrderNoteAuthor | null;
   editedAt: string | null;
 }
@@ -195,6 +195,16 @@ export interface EzeeAddOrderNoteResponse {
   error: boolean;
   data: {
     number: string;
+  };
+}
+
+export interface EzeeOrderNotesResponse {
+  statusCode: number;
+  message: string;
+  error: boolean;
+  data: {
+    number: string;
+    notes: EzeeOrderNote[];
   };
 }
 
