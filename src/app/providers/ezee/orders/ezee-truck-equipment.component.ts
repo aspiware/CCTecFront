@@ -96,7 +96,7 @@ interface EquipmentSubgroup {
       padding: 10;
     }
     .inventory-name { font-size: 15; margin: 0 10; }
-    .inventory-branch { margin-left: 12; }
+    .inventory-branch { margin: 0 12; }
     .inventory-subgroup {
       padding: 8 10;
       margin-bottom: 6;
