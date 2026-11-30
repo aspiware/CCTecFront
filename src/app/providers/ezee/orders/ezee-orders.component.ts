@@ -63,15 +63,9 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
   public item: any;
   public mainMenu: Item = {
     name: 'Main Menu',
-    options: [
-      { name: 'Available', icon: 'checkmark.circle.fill' },
-      { name: 'Lunch', icon: 'fork.knife.circle.fill' },
-      { name: 'Tech Log', icon: 'network' },
-      { name: 'Meeting', icon: 'inset.filled.rectangle.and.person.filled' },
-      { name: 'Logged On', icon: 'iphone.and.arrow.right.outward' },
-      { name: 'End of Day', icon: 'circle.slash.fill' },
-    ],
+    options: [{ name: 'Load Statuses', icon: 'arrow.clockwise' }],
   };
+  private technicianStatuses: Array<{ id: string; name: string }> = [];
   public mainMenuR: Item = {
     name: 'Main Menu Right',
     options: [
@@ -203,6 +197,7 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
     }
     this.reloadOrders();
     if (!this.historyMode) {
+      this.loadTechnicianStatuses();
       this.loadWeeklyTotal();
     }
   }
@@ -279,11 +274,80 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
   }
 
   public onSelectedMainMenu(event: MenuEvent): void {
-    const selected = this.mainMenu.options[event?.index ?? 0];
-    if (selected?.icon) {
-      this.mainMenuIconName = selected.icon;
+    if (this.isTechStatusLoading) {
+      return;
     }
-    this.showUnavailable(`${selected?.name || 'Technician status'} is not connected for Ezee Fiber yet.`);
+    if (!this.technicianStatuses.length) {
+      this.loadTechnicianStatuses();
+      return;
+    }
+    const status = this.technicianStatuses[event.index];
+    if (!status) {
+      return;
+    }
+    this.isTechStatusLoading = true;
+    this.subscriptions.add(this.ordersService.setTechnicianStatus(status.id).pipe(
+      finalize(() => {
+        this.isTechStatusLoading = false;
+        if (!this.subscriptions.closed) {
+          this.cdr.markForCheck();
+        }
+      })
+    ).subscribe({
+      next: () => {
+        this.mainMenuIconName = this.technicianStatusIcon(status.name);
+        this.showTechnicianStatuses(status.id);
+      },
+      error: (error) => this.showOrdersError(error?.error?.message || 'Unable to change technician status.'),
+    }));
+  }
+
+  private loadTechnicianStatuses(): void {
+    this.isTechStatusLoading = true;
+    this.subscriptions.add(this.ordersService.getTechnicianStatuses().pipe(
+      finalize(() => {
+        this.isTechStatusLoading = false;
+        if (!this.subscriptions.closed) {
+          this.cdr.markForCheck();
+        }
+      })
+    ).subscribe({
+      next: ({ data }) => {
+        this.technicianStatuses = data;
+        this.showTechnicianStatuses();
+      },
+      error: () => {
+        this.mainMenu.options = [{ name: 'Retry Loading Statuses', icon: 'arrow.clockwise' }];
+      },
+    }));
+  }
+
+  private showTechnicianStatuses(selectedId?: string): void {
+    this.mainMenu.options = this.technicianStatuses.map(({ id, name }) => ({
+      name,
+      icon: this.technicianStatusIcon(name),
+      toggle: true,
+      checked: id === selectedId,
+    }));
+  }
+
+  private technicianStatusIcon(name: string): string {
+    const icons: Record<string, string> = {
+      'Available': 'checkmark.circle.fill',
+      'Lunch': 'fork.knife.circle.fill',
+      'Tech Log': 'network',
+      'Meeting': 'inset.filled.rectangle.and.person.filled',
+      'Meeting/Training': 'inset.filled.rectangle.and.person.filled',
+      'Logged On': 'iphone.and.arrow.right.outward',
+      'Logged In': 'iphone.and.arrow.right.outward',
+      'End of Day': 'circle.slash.fill',
+      'Break': 'cup.and.saucer.fill',
+      'Truck Out of Service': 'exclamationmark.triangle.fill',
+      'Project': 'folder.fill',
+      'On Job': 'wrench.fill',
+      'Enroute': 'car.fill',
+    };
+    return icons[name] ?? 'circle';
   }
 
   public onSelectedMainMenuR(event: MenuEvent): void {

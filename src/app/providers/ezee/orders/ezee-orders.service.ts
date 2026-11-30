@@ -47,6 +47,21 @@ export class EzeeOrdersService {
   private readonly historyLoadingSubject = new BehaviorSubject<boolean>(false);
   private readonly historyErrorSubject = new Subject<string>();
   private historyRequestId = 0;
+
+  public getTechnicianStatuses(): Observable<{ data: Array<{ id: string; name: string }> }> {
+    const headers = new HttpHeaders({ Authorization: `Bearer ${getString('token', '')}` });
+    return this.httpClient.get<{ data: Array<{ id: string; name: string }> }>(
+      `${this.configService.getUrlBase()}/ezee-fiber/orders/technician-statuses`, { headers }
+    ).pipe(timeout(20000));
+  }
+
+  public setTechnicianStatus(id: string): Observable<unknown> {
+    const headers = new HttpHeaders({ Authorization: `Bearer ${getString('token', '')}` });
+    return this.httpClient.patch(
+      `${this.configService.getUrlBase()}/ezee-fiber/orders/technician-statuses/${encodeURIComponent(id)}`,
+      {}, { headers }
+    ).pipe(timeout(20000));
+  }
   private readonly chargesChangedSubject = new Subject<void>();
   public readonly chargesChanged$ = this.chargesChangedSubject.asObservable();
   private customerCache = new Map<string, EzeeOrderCustomerResponse>();
