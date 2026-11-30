@@ -819,10 +819,6 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
     order: EzeeOrderListItem,
     action: (orderWithCustomer: EzeeOrderListItem) => void
   ): void {
-    if (order.workflowStatus === 'Completed') {
-      action(order);
-      return;
-    }
     if (this.isCustomerLoading(order)) {
       return;
     }
