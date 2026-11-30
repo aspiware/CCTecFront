@@ -37,6 +37,8 @@ export class EzeeOrdersService {
   private readonly historyLoadingSubject = new BehaviorSubject<boolean>(false);
   private readonly historyErrorSubject = new Subject<string>();
   private historyRequestId = 0;
+  private readonly chargesChangedSubject = new Subject<void>();
+  public readonly chargesChanged$ = this.chargesChangedSubject.asObservable();
   private customerCache = new Map<string, EzeeOrderCustomerResponse>();
   private customerCacheToken = '';
 
@@ -190,7 +192,14 @@ export class EzeeOrdersService {
       `${this.configService.getUrlBase()}/ezee-fiber/orders/${encodeURIComponent(number)}/charges`,
       { charges },
       { headers }
-    ).pipe(timeout(20000));
+    ).pipe(
+      timeout(20000),
+      tap((response) => {
+        if (!response?.error) {
+          this.chargesChangedSubject.next();
+        }
+      })
+    );
   }
 
   public getOrderCustomer(number: string, refresh = false): Observable<EzeeOrderCustomerResponse> {

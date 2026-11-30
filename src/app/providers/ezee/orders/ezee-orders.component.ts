@@ -197,6 +197,9 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
         this.showOrdersError(message);
       }
     }));
+    if (this.historyMode) {
+      this.subscriptions.add(this.ordersService.chargesChanged$.subscribe(() => this.reloadOrders()));
+    }
     this.reloadOrders();
     if (!this.historyMode) {
       this.loadWeeklyTotal();
@@ -983,11 +986,8 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
     };
 
     this.modalService.showModal(EzeeEditOrderComponent, options).then((result) => {
-      if (result) {
+      if (result && !this.historyMode) {
         this.reloadOrders((success) => {
-          if (this.historyMode) {
-            return;
-          }
           const refreshedOrder = this.allOrders.find((item) => item.number === order.number);
           const refreshedTotal = Number(refreshedOrder?.pricing?.total);
           const priceDelta = refreshedTotal - Number(result.previousTotal);
