@@ -48,6 +48,13 @@ export class EzeeOrdersService {
   private readonly historyErrorSubject = new Subject<string>();
   private historyRequestId = 0;
 
+  public getTruckEquipment(): Observable<{ data: { total: number; equipment: Array<{ id: string; name: string; quantity: number }> } }> {
+    const headers = new HttpHeaders({ Authorization: `Bearer ${getString('token', '')}` });
+    return this.httpClient.get<{ data: { total: number; equipment: Array<{ id: string; name: string; quantity: number }> } }>(
+      `${this.configService.getUrlBase()}/ezee-fiber/orders/truck-equipment`, { headers }
+    ).pipe(timeout(20000));
+  }
+
   public getTechnicianStatuses(): Observable<{ data: Array<{ id: string; name: string; selected?: boolean }> }> {
     const headers = new HttpHeaders({ Authorization: `Bearer ${getString('token', '')}` });
     return this.httpClient.get<{ data: Array<{ id: string; name: string; selected?: boolean }> }>(

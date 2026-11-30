@@ -23,6 +23,7 @@ import { EzeeInstallNoteComponent } from './ezee-install-note.component';
 import { openEzeeFile, shareEzeeImage, shareEzeeOrderScreenshot } from '../ezee-file';
 import { EzeeTimestampCameraService } from './ezee-timestamp-camera.service';
 import { EzeeOrderPhotosComponent } from './ezee-order-photos.component';
+import { EzeeTruckEquipmentComponent } from './ezee-truck-equipment.component';
 
 declare const CIFilter: any;
 
@@ -69,6 +70,7 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
   public mainMenuR: Item = {
     name: 'Main Menu Right',
     options: [
+      { name: 'Equipment in Truck', icon: 'truck.box' },
       { name: 'Google Review QR', icon: 'qrcode' },
       { name: 'Report Bug', icon: 'bubble.left.and.exclamationmark.bubble.right' },
       {
@@ -356,6 +358,9 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
     const selected = this.mainMenuR.options[event?.index ?? 0];
 
     switch (selected?.name) {
+      case 'Equipment in Truck':
+        void this.openTruckEquipment();
+        return;
       case 'Google Review QR':
         this.showGoogleReviewQr();
         return;
@@ -366,6 +371,22 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
     }
 
     this.showUnavailable(`${selected?.name || 'This option'} is not connected for Ezee Fiber yet.`);
+  }
+
+  private async openTruckEquipment(): Promise<void> {
+    await new Promise<void>((resolve) => setTimeout(resolve, 350));
+    if (this.subscriptions.closed) {
+      return;
+    }
+    try {
+      await this.modalService.showModal(EzeeTruckEquipmentComponent, {
+        viewContainerRef: this.vcRef,
+        fullscreen: true,
+        animated: true,
+      });
+    } catch {
+      this.showUnavailable('Unable to open truck equipment.');
+    }
   }
 
   private showGoogleReviewQr(): void {
