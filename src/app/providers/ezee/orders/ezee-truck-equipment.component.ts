@@ -45,18 +45,18 @@ interface EquipmentSubgroup {
                 class="inventory-name" textWrap="true" verticalAlignment="middle"></Label>
               <Label col="2" [text]="item.quantity" class="inventory-badge" verticalAlignment="middle"></Label>
               <Label col="3" class="fas inventory-name" verticalAlignment="middle"
-                [text]="expandedGroupId === item.id ? '&#xf077;' : '&#xf078;'"></Label>
+                [text]="expandedGroups.has(item.id) ? '&#xf077;' : '&#xf078;'"></Label>
             </GridLayout>
-              <StackLayout *ngIf="expandedGroupId === item.id" class="inventory-branch">
+              <StackLayout *ngIf="expandedGroups.has(item.id)" class="inventory-branch">
                 <StackLayout *ngFor="let subgroup of item.subgroups">
                   <GridLayout columns="*,auto,auto" class="inventory-subgroup" accessibilityRole="button"
-                    (tap)="toggleSubgroup(subgroup.name)">
+                    (tap)="toggleSubgroup(subgroup)">
                     <Label [text]="subgroup.name" fontWeight="bold" textWrap="true" verticalAlignment="middle"></Label>
                     <Label col="1" [text]="subgroup.units.length" class="inventory-badge" verticalAlignment="middle"></Label>
                     <Label col="2" class="fas inventory-name" verticalAlignment="middle"
-                      [text]="expandedSubgroup === subgroup.name ? '&#xf077;' : '&#xf078;'"></Label>
+                      [text]="expandedSubgroups.has(subgroup) ? '&#xf077;' : '&#xf078;'"></Label>
                   </GridLayout>
-                  <StackLayout *ngIf="expandedSubgroup === subgroup.name">
+                  <StackLayout *ngIf="expandedSubgroups.has(subgroup)">
                     <StackLayout *ngFor="let unit of subgroup.units" class="inventory-unit"
                       accessibilityRole="button" (tap)="showDetail(item, unit)">
                       <Label [text]="unit.id === loadingUnitId ? 'Loading…' : unit.id"
@@ -126,8 +126,8 @@ interface EquipmentSubgroup {
 export class EzeeTruckEquipmentComponent implements OnInit, OnDestroy {
   public readonly isDarkTheme = Application.systemAppearance() === 'dark';
   public equipment: Array<EzeeTruckEquipmentGroup & { subgroups: EquipmentSubgroup[] }> = [];
-  public expandedGroupId?: string;
-  public expandedSubgroup?: string;
+  public readonly expandedGroups = new Set<string>();
+  public readonly expandedSubgroups = new Set<EquipmentSubgroup>();
   public loadingUnitId?: string;
   private readonly unitDetails = new Map<EzeeTruckEquipmentUnit, EzeeTruckEquipmentDetail>();
   public total = 0;
@@ -181,12 +181,15 @@ export class EzeeTruckEquipmentComponent implements OnInit, OnDestroy {
   }
 
   public toggleGroup(id: string): void {
-    this.expandedGroupId = this.expandedGroupId === id ? undefined : id;
-    this.expandedSubgroup = undefined;
+    if (!this.expandedGroups.delete(id)) {
+      this.expandedGroups.add(id);
+    }
   }
 
-  public toggleSubgroup(name: string): void {
-    this.expandedSubgroup = this.expandedSubgroup === name ? undefined : name;
+  public toggleSubgroup(subgroup: EquipmentSubgroup): void {
+    if (!this.expandedSubgroups.delete(subgroup)) {
+      this.expandedSubgroups.add(subgroup);
+    }
   }
 
   private getSubgroups(group: EzeeTruckEquipmentGroup): EquipmentSubgroup[] {
@@ -198,6 +201,9 @@ export class EzeeTruckEquipmentComponent implements OnInit, OnDestroy {
         name = prefix === 'GGB' ? 'eero Max 7 (GGB)'
           : prefix === 'GGC' ? 'eero Pro 7 (GGC)'
           : 'Other Routers';
+      } else if (group.id === '879') {
+        if (unit.brand === 'Nokia') name = 'Nokia (NKB)';
+        if (unit.brand === 'Calix') name = 'Calix (SMX)';
       }
       const subgroup = groups.get(name) ?? { name, units: [] };
       subgroup.units.push(unit);
