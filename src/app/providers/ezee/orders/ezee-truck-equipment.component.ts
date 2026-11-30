@@ -4,6 +4,7 @@ import { Application, alert } from '@nativescript/core';
 import { finalize, Subscription } from 'rxjs';
 import { EzeeTruckEquipmentDetail, EzeeTruckEquipmentGroup, EzeeTruckEquipmentUnit } from './ezee-order.model';
 import { EzeeOrdersService } from './ezee-orders.service';
+import { EzeeSearchBarComponent } from './ezee-search-bar.component';
 
 interface EquipmentSubgroup {
   name: string;
@@ -13,11 +14,11 @@ interface EquipmentSubgroup {
 @Component({
   standalone: true,
   selector: 'app-ezee-truck-equipment',
-  imports: [NativeScriptCommonModule],
+  imports: [NativeScriptCommonModule, EzeeSearchBarComponent],
   schemas: [NO_ERRORS_SCHEMA],
   template: `
     <ModalStack dismissEnabled="true" [class]="isDarkTheme ? 'photos-modal' : 'photos-modal photos-light'">
-    <GridLayout rows="auto,*" [class]="isDarkTheme ? 'photos-page' : 'photos-page photos-light'">
+    <GridLayout #inventoryContent rows="auto,*" [class]="isDarkTheme ? 'photos-page' : 'photos-page photos-light'">
       <GridLayout row="0" columns="auto,*" class="photos-header">
         <Button col="0" text="&#xf00d;" class="fas close-button" accessibilityLabel="Close Truck Equipment"
           verticalAlignment="center" (tap)="close()"></Button>
@@ -37,26 +38,33 @@ interface EquipmentSubgroup {
               <Label col="1" rowSpan="2" text="&#xf0d1;" class="fas inventory-truck" verticalAlignment="middle"></Label>
             </GridLayout>
             <Label *ngIf="!equipment.length" text="No equipment in this truck." class="inventory-empty" textWrap="true"></Label>
-            <Label *ngIf="equipment.length" text="Equipment" class="inventory-section"></Label>
-            <StackLayout *ngFor="let item of equipment">
+            <StackLayout *ngIf="equipment.length" class="inventory-search">
+              <app-ezee-search-bar hint="Search equipment" [dismissOnTapIn]="inventoryContent"
+                (queryChange)="filterEquipment($event)"></app-ezee-search-bar>
+            </StackLayout>
+            <Label *ngIf="searchQuery && !visibleEquipment.length" text="No matching equipment."
+              class="inventory-empty" textWrap="true"></Label>
+            <Label *ngIf="visibleEquipment.length" [text]="searchQuery ? 'Search Results' : 'Equipment'"
+              class="inventory-section"></Label>
+            <StackLayout *ngFor="let item of visibleEquipment">
             <GridLayout columns="auto,*,auto,auto" class="inventory-card" (tap)="toggleGroup(item.id)">
               <Label text="&#xf466;" class="fas inventory-badge" verticalAlignment="middle"></Label>
               <Label col="1" [text]="equipmentLabel(item.name)"
                 class="inventory-name" textWrap="true" verticalAlignment="middle"></Label>
               <Label col="2" [text]="item.quantity" class="inventory-badge" verticalAlignment="middle"></Label>
-              <Label col="3" class="fas inventory-name" verticalAlignment="middle"
+              <Label *ngIf="!searchQuery" col="3" class="fas inventory-name" verticalAlignment="middle"
                 [text]="expandedGroups.has(item.id) ? '&#xf077;' : '&#xf078;'"></Label>
             </GridLayout>
-              <StackLayout *ngIf="expandedGroups.has(item.id)" class="inventory-branch">
+              <StackLayout *ngIf="searchQuery || expandedGroups.has(item.id)" class="inventory-branch">
                 <StackLayout *ngFor="let subgroup of item.subgroups">
                   <GridLayout columns="*,auto,auto" class="inventory-subgroup" accessibilityRole="button"
                     (tap)="toggleSubgroup(subgroup)">
                     <Label [text]="subgroup.name" fontWeight="bold" textWrap="true" verticalAlignment="middle"></Label>
                     <Label col="1" [text]="subgroup.units.length" class="inventory-badge" verticalAlignment="middle"></Label>
-                    <Label col="2" class="fas inventory-name" verticalAlignment="middle"
+                    <Label *ngIf="!searchQuery" col="2" class="fas inventory-name" verticalAlignment="middle"
                       [text]="expandedSubgroups.has(subgroup) ? '&#xf077;' : '&#xf078;'"></Label>
                   </GridLayout>
-                  <StackLayout *ngIf="expandedSubgroups.has(subgroup)">
+                  <StackLayout *ngIf="searchQuery || expandedSubgroups.has(subgroup)">
                     <StackLayout *ngFor="let unit of subgroup.units" class="inventory-unit"
                       accessibilityRole="button" (tap)="showDetail(item, unit)">
                       <Label [text]="unit.id === loadingUnitId ? 'Loading…' : unit.id"
@@ -87,6 +95,7 @@ interface EquipmentSubgroup {
     .inventory-total { color: #ffffff; font-size: 38; font-weight: bold; }
     .inventory-truck { color: #bfdbfe; font-size: 32; margin-left: 12; }
     .inventory-section { font-size: 16; font-weight: bold; margin: 0 2 10; }
+    .inventory-search { margin-bottom: 12; }
     .inventory-empty { text-align: center; padding: 20 8; }
     .inventory-card {
       background-color: rgba(100, 116, 139, 0.12);
@@ -126,6 +135,8 @@ interface EquipmentSubgroup {
 export class EzeeTruckEquipmentComponent implements OnInit, OnDestroy {
   public readonly isDarkTheme = Application.systemAppearance() === 'dark';
   public equipment: Array<EzeeTruckEquipmentGroup & { subgroups: EquipmentSubgroup[] }> = [];
+  public visibleEquipment: typeof this.equipment = [];
+  public searchQuery = '';
   public readonly expandedGroups = new Set<string>();
   public readonly expandedSubgroups = new Set<EquipmentSubgroup>();
   public loadingUnitId?: string;
@@ -169,6 +180,7 @@ export class EzeeTruckEquipmentComponent implements OnInit, OnDestroy {
           ...group,
           subgroups: this.getSubgroups(group),
         }));
+        this.filterEquipment(this.searchQuery);
       },
       error: (error) => {
         this.errorMessage = error?.error?.message || 'Unable to load truck equipment.';
@@ -181,16 +193,47 @@ export class EzeeTruckEquipmentComponent implements OnInit, OnDestroy {
   }
 
   public toggleGroup(id: string): void {
+    if (this.searchQuery) {
+      return;
+    }
     if (!this.expandedGroups.delete(id)) {
       this.expandedGroups.add(id);
     }
   }
 
   public toggleSubgroup(subgroup: EquipmentSubgroup): void {
+    if (this.searchQuery) {
+      return;
+    }
     if (!this.expandedSubgroups.delete(subgroup)) {
       this.expandedSubgroups.add(subgroup);
     }
   }
+
+  public filterEquipment(value: string): void {
+    const query = value.trim().toLowerCase();
+    this.searchQuery = query;
+    if (!query) {
+      this.visibleEquipment = this.equipment;
+      return;
+    }
+
+    this.visibleEquipment = this.equipment.flatMap((group) => {
+      const groupMatches = this.equipmentLabel(group.name).toLowerCase().includes(query);
+      const subgroups = group.subgroups.flatMap((subgroup) => {
+        if (groupMatches || subgroup.name.toLowerCase().includes(query)) {
+          return [subgroup];
+        }
+        const units = subgroup.units.filter((unit) =>
+          [unit.id, unit.serial, unit.brand].some((field) => field?.toLowerCase().includes(query))
+        );
+        return units.length ? [{ ...subgroup, units }] : [];
+      });
+      const quantity = subgroups.reduce((total, subgroup) => total + subgroup.units.length, 0);
+      return subgroups.length ? [{ ...group, subgroups, quantity }] : [];
+    });
+  }
+
 
   private getSubgroups(group: EzeeTruckEquipmentGroup): EquipmentSubgroup[] {
     const groups = new Map<string, EquipmentSubgroup>();

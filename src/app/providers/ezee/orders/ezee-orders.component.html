@@ -34,7 +34,7 @@
 
 </ActionBar>
 
-<StackLayout [class]="'container ' + (isDarkTheme ? 'theme-dark' : 'theme-light')" (loaded)="onRootLoaded()">
+<StackLayout #ordersContent [class]="'container ' + (isDarkTheme ? 'theme-dark' : 'theme-light')" (loaded)="onRootLoaded()">
   <GridLayout *ngIf="historyMode" rows="auto,auto" columns="*"
     style="margin-left: 10; margin-right: 10; margin-top: 10;">
     <GridLayout row="0" columns="auto,auto,*" style="margin-bottom: 10;">
@@ -50,15 +50,10 @@
         class="action-bar-title today-label" [text]="todayTotal | currency"></Label>
     </GridLayout>
 
-    <GridLayout row="1" columns="*,auto" class="input-shell" width="100%" style="margin-bottom: 15;">
-      <TextField col="0" hint="Search orders" [text]="ordersSearch"
-        (textChange)="onOrdersSearchChange($event.value)" class="custom-tf-inline">
-      </TextField>
-      <Label col="1" class="search-icon fas"
-        [text]="ordersSearch?.trim() ? '&#xf057;' : '&#xf002;'"
-        [isUserInteractionEnabled]="!!ordersSearch?.trim()" (tap)="clearOrdersSearch()">
-      </Label>
-    </GridLayout>
+    <StackLayout row="1" style="margin-bottom: 15;">
+      <app-ezee-search-bar hint="Search orders" [dismissOnTapIn]="ordersContent"
+        (queryChange)="onOrdersSearchChange($event)"></app-ezee-search-bar>
+    </StackLayout>
   </GridLayout>
 
   <GridLayout *ngIf="!historyMode" rows="auto" columns="*" style="margin-left: 10; margin-right: 10; margin-top: 10;">

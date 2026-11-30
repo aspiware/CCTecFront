@@ -24,13 +24,14 @@ import { openEzeeFile, shareEzeeImage, shareEzeeOrderScreenshot } from '../ezee-
 import { EzeeTimestampCameraService } from './ezee-timestamp-camera.service';
 import { EzeeOrderPhotosComponent } from './ezee-order-photos.component';
 import { EzeeTruckEquipmentComponent } from './ezee-truck-equipment.component';
+import { EzeeSearchBarComponent } from './ezee-search-bar.component';
 
 declare const CIFilter: any;
 
 @Component({
   standalone: true,
   selector: 'app-ezee-orders',
-  imports: [NativeScriptCommonModule, NativeScriptUIListViewModule],
+  imports: [NativeScriptCommonModule, NativeScriptUIListViewModule, EzeeSearchBarComponent],
   schemas: [NO_ERRORS_SCHEMA],
   templateUrl: './ezee-orders.component.html',
   styleUrl: '../../../today/today.component.scss',
@@ -877,14 +878,6 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
 
   public onOrdersSearchChange(value: string): void {
     this.ordersSearch = String(value || '');
-    this.applyOrdersFilter();
-  }
-
-  public clearOrdersSearch(): void {
-    if (!this.ordersSearch) {
-      return;
-    }
-    this.ordersSearch = '';
     this.applyOrdersFilter();
   }
 
