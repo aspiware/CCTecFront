@@ -34,10 +34,16 @@
 }
 
 .close-button {
-  width: 42;
-  padding: 11;
-  font-size: 19;
-  text-align: center;
+  width: 32;
+  height: 32;
+  margin: 0;
+  padding: 0;
+  border-width: 1;
+  border-color: #48484a;
+  border-radius: 16;
+  background-color: #2c2c2e;
+  color: #ffffff;
+  font-size: 13;
 }
 
 .photos-grid {
@@ -123,8 +129,13 @@
 }
 
 .share-button {
-  color: #0a84ff;
   background-color: rgba(10, 132, 255, 0.12);
+}
+
+.share-button-label {
+  color: #0a84ff;
+  font-size: 15;
+  font-weight: 600;
 }
 
 .delete-button {

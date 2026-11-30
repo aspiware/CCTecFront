@@ -1,6 +1,6 @@
 import { ChangeDetectorRef, Component, Input, NO_ERRORS_SCHEMA, OnDestroy, OnInit, ViewContainerRef } from '@angular/core';
 import { ModalDialogService, NativeScriptCommonModule, RouterExtensions } from '@nativescript/angular';
-import { Application, ObservableArray, Page, Screen, SegmentedBarItem, Utils, alert, confirm } from '@nativescript/core';
+import { Application, ObservableArray, Page, Screen, SegmentedBarItem, Utils, alert } from '@nativescript/core';
 import { NativeScriptUIListViewModule } from 'nativescript-ui-listview/angular';
 import { finalize, map, Subscription } from 'rxjs';
 import { EzeeOrdersService } from './ezee-orders.service';
@@ -20,7 +20,7 @@ import { EzeeOrderPackagesComponent } from './ezee-order-packages.component';
 import { EzeeWorkOrderInfoComponent } from './ezee-work-order-info.component';
 import { EzeeOspTicketComponent } from './ezee-osp-ticket.component';
 import { EzeeInstallNoteComponent } from './ezee-install-note.component';
-import { shareEzeeImage, shareEzeeImages, shareEzeeOrderScreenshot } from '../ezee-file';
+import { shareEzeeImage, shareEzeeOrderScreenshot } from '../ezee-file';
 import { EzeeTimestampCameraService } from './ezee-timestamp-camera.service';
 import { EzeeOrderPhotosComponent } from './ezee-order-photos.component';
 
@@ -550,6 +550,9 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
 
   private async openOrderPhotos(order: EzeeOrderListItem): Promise<void> {
     await new Promise<void>((resolve) => setTimeout(resolve, 350));
+    if (this.subscriptions.closed) {
+      return;
+    }
     const options: any = {
       context: { order },
       viewContainerRef: this.vcRef,
@@ -562,7 +565,15 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
         presentationStyle: UIModalPresentationStyle.FullScreen,
       },
     };
-    await this.modalService.showModal(EzeeOrderPhotosComponent, options);
+    try {
+      await this.modalService.showModal(EzeeOrderPhotosComponent, options);
+    } catch {
+      await alert({
+        title: 'Order Photos',
+        message: 'Unable to open order photos.',
+        okButtonText: 'OK',
+      });
+    }
   }
 
   private async captureTimestampPhoto(order: EzeeOrderListItem): Promise<void> {
@@ -822,6 +833,10 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
     order: EzeeOrderListItem,
     action: (orderWithCustomer: EzeeOrderListItem) => void
   ): void {
+    if (order.workflowStatus === 'Completed') {
+      action(order);
+      return;
+    }
     if (this.isCustomerLoading(order)) {
       return;
     }
@@ -877,11 +892,13 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
     const options: any = {
       context: {
         ...this.buildCustomerContext(order),
-        refreshCustomerInfo: () => this.ordersService.getOrderCustomer(order.number, true).pipe(
-          map(({ data }) => data.customer
-            ? this.buildCustomerContext({ ...order, customer: data.customer })
-            : null)
-        ),
+        refreshCustomerInfo: order.workflowStatus === 'Pending'
+          ? () => this.ordersService.getOrderCustomer(order.number, true).pipe(
+              map(({ data }) => data.customer
+                ? this.buildCustomerContext({ ...order, customer: data.customer })
+                : null)
+            )
+          : undefined,
       },
       viewContainerRef: this.vcRef,
       animated: true,
@@ -1408,31 +1425,10 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
         }
 
         this.selectedFinalizeReasons.delete(order.number);
-        const successMessage = response?.message || 'Work order finalized successfully.';
-        const finalizedReason = String(response?.data?.reason || '').trim();
-        const finalizedMessage = finalizedReason
-          ? `${successMessage}\nReason: ${finalizedReason}`
-          : successMessage;
-        const photoPaths = this.timestampCameraService.getOrderPhotoPaths(order.number);
-        if (photoPaths.length) {
-          void confirm({
-            title: 'Order Finalized',
-            message: `${finalizedMessage}\n\n${photoPaths.length} order photo${photoPaths.length === 1 ? '' : 's'} ready to share.`,
-            okButtonText: 'Share Photos',
-            cancelButtonText: 'Later',
-          }).then((shouldShare) => {
-            if (shouldShare) {
-              shareEzeeImages(photoPaths, `Share Order ${order.number} Photos`);
-            }
-          });
-        } else {
-          alert({
-            title: 'Order Finalized',
-            message: finalizedMessage,
-            okButtonText: 'OK',
-          });
-        }
         this.reloadOrders();
+        if (this.ordersService.openPhotosAfterFinalize) {
+          void this.openOrderPhotos({ ...order, workflowStatus: 'Completed' });
+        }
       },
       error: (error) => {
         const message = String(

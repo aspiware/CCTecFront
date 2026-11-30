@@ -1,7 +1,7 @@
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { File, Http, knownFolders, path } from '@nativescript/core';
-import { getString } from '@nativescript/core/application-settings';
+import { getBoolean, getString, setBoolean } from '@nativescript/core/application-settings';
 import { BehaviorSubject, finalize, Observable, of, Subject, tap, timeout } from 'rxjs';
 import { ConfigService } from '../../../shared/services/config.service';
 import {
@@ -29,6 +29,16 @@ import {
 
 @Injectable({ providedIn: 'root' })
 export class EzeeOrdersService {
+  private static readonly OPEN_PHOTOS_AFTER_FINALIZE_KEY = 'ezee-open-photos-after-finalize';
+
+  public get openPhotosAfterFinalize(): boolean {
+    return getBoolean(EzeeOrdersService.OPEN_PHOTOS_AFTER_FINALIZE_KEY, true);
+  }
+
+  public set openPhotosAfterFinalize(enabled: boolean) {
+    setBoolean(EzeeOrdersService.OPEN_PHOTOS_AFTER_FINALIZE_KEY, enabled);
+  }
+
   private readonly ordersSubject = new BehaviorSubject<EzeeOrderListItem[]>([]);
   private readonly summarySubject = new BehaviorSubject<EzeeOrdersDay>(this.emptySummary());
   private readonly loadingSubject = new BehaviorSubject<boolean>(false);

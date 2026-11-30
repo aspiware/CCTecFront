@@ -67,7 +67,30 @@ export class EzeeOrderPhotosComponent implements OnInit {
     this.order = this.modalParams.context?.order || ({} as EzeeOrderListItem);
   }
 
+  public get displayAddress(): string {
+    return this.order.address?.replace(/(\b\d{5})-\d{4}(?=\s*$)/, '$1') || 'Address unavailable';
+  }
+
+  public photoSettings: Item['options'] = [];
+
+  public onPhotoSettingSelected(event: MenuEvent): void {
+    if (event?.index !== 0) {
+      return;
+    }
+    this.ordersService.openPhotosAfterFinalize = !this.ordersService.openPhotosAfterFinalize;
+    this.updatePhotoSettings();
+  }
+
+  private updatePhotoSettings(): void {
+    this.photoSettings = [{
+      name: 'Open After Finalizing',
+      toggle: true,
+      checked: this.ordersService.openPhotosAfterFinalize,
+    }];
+  }
+
   public ngOnInit(): void {
+    this.updatePhotoSettings();
     this.loadPhotos();
   }
 
@@ -105,6 +128,16 @@ export class EzeeOrderPhotosComponent implements OnInit {
 
   public isSelected(photo: EzeeOrderPhoto): boolean {
     return this.selectedPaths.has(photo.path);
+  }
+
+  public get shareButtonText(): string {
+    if (this.isGeneratingScreenshot) {
+      return 'Generating...';
+    }
+    if (this.selectedCount) {
+      return `Share Selected (${this.selectedCount})`;
+    }
+    return this.photos.length ? 'Share All' : 'Share Screenshot';
   }
 
   public toggleSelection(photo: EzeeOrderPhoto): void {
