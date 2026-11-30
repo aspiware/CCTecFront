@@ -354,6 +354,28 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
     qrView.contentMode = UIViewContentMode.ScaleAspectFit;
     qrCard.addSubview(qrView);
 
+    const logoImage = UIImage.imageNamed('EzeeLogo');
+    if (logoImage) {
+      const logoWidth = Math.min(180, qrSize);
+      const logoCard = UIView.new();
+      logoCard.translatesAutoresizingMaskIntoConstraints = false;
+      logoCard.backgroundColor = UIColor.whiteColor;
+      logoCard.layer.cornerRadius = 12;
+      const logoView = UIImageView.alloc().initWithFrame(CGRectMake(10, 6, logoWidth - 20, 48));
+      logoView.image = logoImage;
+      logoView.contentMode = UIViewContentMode.ScaleAspectFit;
+      logoView.isAccessibilityElement = true;
+      logoView.accessibilityLabel = 'Ezee Fiber';
+      logoCard.addSubview(logoView);
+      controller.view.addSubview(logoCard);
+      logoCard.centerXAnchor.constraintEqualToAnchor(controller.view.centerXAnchor).active = true;
+      logoCard.bottomAnchor.constraintEqualToAnchorConstant(
+        controller.view.safeAreaLayoutGuide.bottomAnchor, -16
+      ).active = true;
+      logoCard.widthAnchor.constraintEqualToConstant(logoWidth).active = true;
+      logoCard.heightAnchor.constraintEqualToConstant(60).active = true;
+    }
+
     const closeButton = UIButton.buttonWithType(UIButtonType.System);
     closeButton.frame = CGRectMake(20, 48, 72, 44);
     closeButton.setTitleForState('Close', UIControlState.Normal);
