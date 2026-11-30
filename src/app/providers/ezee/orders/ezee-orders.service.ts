@@ -2,7 +2,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { File, Http, knownFolders, path } from '@nativescript/core';
 import { getString } from '@nativescript/core/application-settings';
-import { BehaviorSubject, finalize, Observable, Subject, timeout } from 'rxjs';
+import { BehaviorSubject, finalize, Observable, of, Subject, tap, timeout } from 'rxjs';
 import { ConfigService } from '../../../shared/services/config.service';
 import {
   EzeeOrderGroup,
@@ -37,6 +37,8 @@ export class EzeeOrdersService {
   private readonly historyLoadingSubject = new BehaviorSubject<boolean>(false);
   private readonly historyErrorSubject = new Subject<string>();
   private historyRequestId = 0;
+  private customerCache = new Map<string, EzeeOrderCustomerResponse>();
+  private customerCacheToken = '';
 
   public readonly orders$ = this.ordersSubject.asObservable();
   public readonly summary$ = this.summarySubject.asObservable();
@@ -49,7 +51,14 @@ export class EzeeOrdersService {
   constructor(
     private httpClient: HttpClient,
     private configService: ConfigService
-  ) {}
+  ) {
+    this.configService.isLoggedIn$.subscribe((loggedIn) => {
+      if (!loggedIn) {
+        this.customerCache = new Map();
+        this.customerCacheToken = '';
+      }
+    });
+  }
 
   public getOrderEquipment(number: string): Observable<EzeeOrderEquipmentResponse> {
     const token = getString('token', '');
@@ -184,13 +193,29 @@ export class EzeeOrdersService {
     ).pipe(timeout(20000));
   }
 
-  public getOrderCustomer(number: string): Observable<EzeeOrderCustomerResponse> {
+  public getOrderCustomer(number: string, refresh = false): Observable<EzeeOrderCustomerResponse> {
     const token = getString('token', '');
+    if (token !== this.customerCacheToken) {
+      this.customerCache = new Map();
+      this.customerCacheToken = token;
+    }
+    const cache = this.customerCache;
+    const cached = cache.get(number);
+    if (!refresh && cached) {
+      return of(cached);
+    }
     const headers = new HttpHeaders({ Authorization: `Bearer ${token}` });
     return this.httpClient.get<EzeeOrderCustomerResponse>(
       `${this.configService.getUrlBase()}/ezee-fiber/orders/${encodeURIComponent(number)}/customer`,
       { headers }
-    ).pipe(timeout(20000));
+    ).pipe(
+      timeout(20000),
+      tap((response) => {
+        if (token && cache === this.customerCache && response.data.customer && !response.error) {
+          cache.set(number, response);
+        }
+      })
+    );
   }
 
   public getOrderNotes(number: string): Observable<EzeeOrderNotesResponse> {

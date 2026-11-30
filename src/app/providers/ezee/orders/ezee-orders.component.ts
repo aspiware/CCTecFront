@@ -2,7 +2,7 @@ import { ChangeDetectorRef, Component, Input, NO_ERRORS_SCHEMA, OnDestroy, OnIni
 import { ModalDialogService, NativeScriptCommonModule, RouterExtensions } from '@nativescript/angular';
 import { Application, ObservableArray, Page, Screen, SegmentedBarItem, Utils, alert, confirm } from '@nativescript/core';
 import { NativeScriptUIListViewModule } from 'nativescript-ui-listview/angular';
-import { finalize, Subscription } from 'rxjs';
+import { finalize, map, Subscription } from 'rxjs';
 import { EzeeOrdersService } from './ezee-orders.service';
 import { EzeeOrderListItem } from './ezee-order.model';
 import { MenuEvent } from '../../../shared/components/menu-button/common';
@@ -837,14 +837,12 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
     }));
   }
 
-  private openCustomerInfo(order: EzeeOrderListItem): void {
-    const modalWidth = Math.min(380, Math.max(300, Screen.mainScreen.widthDIPs - 32));
-    const modalHeight = Math.min(620, Math.max(420, Screen.mainScreen.heightDIPs - 120));
+  private buildCustomerContext(order: EzeeOrderListItem) {
     const phones = order.customer?.phones || [];
     const emails = order.customer?.emails || [];
     const customerName = order.customer?.firstName || order.customer?.fullName || 'customer';
     const appointmentTime = this.formatAppointmentTime(order.timeFrom);
-    const customerContext = {
+    return {
       ...order,
       accountNumber: order.customer?.subscriberNumber,
       hideSurveyNumber: true,
@@ -868,9 +866,20 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
         email: emails[0]?.value || null,
       },
     };
+  }
 
+  private openCustomerInfo(order: EzeeOrderListItem): void {
+    const modalWidth = Math.min(380, Math.max(300, Screen.mainScreen.widthDIPs - 32));
+    const modalHeight = Math.min(620, Math.max(420, Screen.mainScreen.heightDIPs - 120));
     const options: any = {
-      context: customerContext,
+      context: {
+        ...this.buildCustomerContext(order),
+        refreshCustomerInfo: () => this.ordersService.getOrderCustomer(order.number, true).pipe(
+          map(({ data }) => data.customer
+            ? this.buildCustomerContext({ ...order, customer: data.customer })
+            : null)
+        ),
+      },
       viewContainerRef: this.vcRef,
       animated: true,
       fullscreen: false,

@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, NO_ERRORS_SCHEMA, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, NO_ERRORS_SCHEMA, OnDestroy, OnInit } from '@angular/core';
 import { TitleCasePipe } from '@angular/common';
 import { ModalDialogParams, NativeScriptCommonModule } from '@nativescript/angular';
 import { Item } from '../shared/components/menu-button/item';
@@ -9,6 +9,7 @@ import { SettingsService } from '../settings/settings.service';
 import { UsersService } from '../shared/services/users.service';
 import { ConfigService } from '../shared/services/config.service';
 import { TodayService } from '../today/today.service';
+import { finalize, Observable, Subscription } from 'rxjs';
 
 @Component({
   standalone: true,
@@ -18,7 +19,7 @@ import { TodayService } from '../today/today.service';
   templateUrl: './customer-info.component.html',
   styleUrl: './customer-info.component.scss',
 })
-export class CustomerInfoComponent implements OnInit {
+export class CustomerInfoComponent implements OnInit, OnDestroy {
   job: any;
   private userId = 0;
   private settings: any = {};
@@ -26,6 +27,9 @@ export class CustomerInfoComponent implements OnInit {
   private lastCopyMenuTs = 0;
   private messageComposeDelegate: any;
   public isSharingMobileLink = false;
+  public isRefreshingCustomer = false;
+  private readonly refreshCustomerInfo?: () => Observable<object | null>;
+  private readonly subscriptions = new Subscription();
   mainMenu: Item =
     {
       name: 'Main Menu',
@@ -46,6 +50,13 @@ export class CustomerInfoComponent implements OnInit {
     private cdr: ChangeDetectorRef
   ) {
     this.job = this.modalParams.context;
+    this.refreshCustomerInfo = this.job?.refreshCustomerInfo;
+    if (this.refreshCustomerInfo) {
+      this.mainMenu.options = [
+        { name: 'Refresh', icon: 'arrow.clockwise' },
+        ...this.mainMenu.options,
+      ];
+    }
     if (this.job?.hideSurveyActions) {
       this.mainMenu.options = this.mainMenu.options.filter((option) => option.name !== 'Survey SMS');
     }
@@ -73,6 +84,9 @@ export class CustomerInfoComponent implements OnInit {
     const selectedOption = this.mainMenu.options[event?.index];
 
     switch (selectedOption?.name) {
+      case 'Refresh':
+        this.refreshCustomer();
+        break;
       case 'Availability SMS':
         const availabilityRecipients = this.getUniqueCustomerPhoneDigits();
         if (!availabilityRecipients.length) {
@@ -103,6 +117,40 @@ export class CustomerInfoComponent implements OnInit {
       default:
         break;
     }
+  }
+
+  public ngOnDestroy(): void {
+    this.subscriptions.unsubscribe();
+  }
+
+  private refreshCustomer(): void {
+    if (!this.refreshCustomerInfo || this.isRefreshingCustomer) {
+      return;
+    }
+    this.isRefreshingCustomer = true;
+    this.cdr.markForCheck();
+    const showError = () => Dialogs.alert({
+      title: 'Customer Info',
+      message: 'Unable to refresh customer contact information.',
+      okButtonText: 'OK',
+    });
+    this.subscriptions.add(this.refreshCustomerInfo().pipe(
+      finalize(() => {
+        this.isRefreshingCustomer = false;
+        if (!this.subscriptions.closed) {
+          this.cdr.markForCheck();
+        }
+      })
+    ).subscribe({
+      next: (info) => {
+        if (info) {
+          this.job = info;
+        } else {
+          void showError();
+        }
+      },
+      error: () => showError(),
+    }));
   }
 
   public closeModal(): void {
