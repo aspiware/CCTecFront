@@ -79,6 +79,8 @@
     style="margin-left: 10; margin-right: 10; margin-top: 10; margin-bottom: 20;">
     <SegmentedBar
       [items]="statusFilterItems"
+      [color]="isDarkTheme ? '#ffffff' : '#1c1c1e'"
+      [selectedTextColor]="isDarkTheme ? '#ffffff' : '#1c1c1e'"
       [selectedIndex]="selectedStatusFilterIndex"
       (selectedIndexChange)="onStatusFilterChanged($event)">
     </SegmentedBar>
