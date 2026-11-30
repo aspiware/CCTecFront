@@ -27,7 +27,7 @@
           <Label [text]="isGeneratingScreenshot ? 'Updating screenshot...' : (hasOrderScreenshot ? 'Saved with this order · disable to remove' : 'Enable to generate and save')"
             class="screenshot-subtitle"></Label>
         </StackLayout>
-        <Switch col="1" [checked]="includeOrderScreenshot" [isEnabled]="!isGeneratingScreenshot"
+        <Switch col="1" class="screenshot-switch" [checked]="includeOrderScreenshot" [isEnabled]="!isGeneratingScreenshot"
           (checkedChange)="onIncludeScreenshotChanged($event)" verticalAlignment="middle"></Switch>
       </GridLayout>
 
