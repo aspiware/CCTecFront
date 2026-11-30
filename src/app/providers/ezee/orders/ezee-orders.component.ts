@@ -314,7 +314,9 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
     ).subscribe({
       next: ({ data }) => {
         this.technicianStatuses = data;
-        this.showTechnicianStatuses();
+        const current = data.find((status) => status.selected);
+        this.mainMenuIconName = current ? this.technicianStatusIcon(current.name) : 'ellipsis.circle';
+        this.showTechnicianStatuses(current?.id);
       },
       error: () => {
         this.mainMenu.options = [{ name: 'Retry Loading Statuses', icon: 'arrow.clockwise' }];

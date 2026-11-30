@@ -48,9 +48,9 @@ export class EzeeOrdersService {
   private readonly historyErrorSubject = new Subject<string>();
   private historyRequestId = 0;
 
-  public getTechnicianStatuses(): Observable<{ data: Array<{ id: string; name: string }> }> {
+  public getTechnicianStatuses(): Observable<{ data: Array<{ id: string; name: string; selected?: boolean }> }> {
     const headers = new HttpHeaders({ Authorization: `Bearer ${getString('token', '')}` });
-    return this.httpClient.get<{ data: Array<{ id: string; name: string }> }>(
+    return this.httpClient.get<{ data: Array<{ id: string; name: string; selected?: boolean }> }>(
       `${this.configService.getUrlBase()}/ezee-fiber/orders/technician-statuses`, { headers }
     ).pipe(timeout(20000));
   }
