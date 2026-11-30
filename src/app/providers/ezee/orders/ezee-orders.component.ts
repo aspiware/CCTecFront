@@ -383,6 +383,11 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
         viewContainerRef: this.vcRef,
         fullscreen: true,
         animated: true,
+        stretched: true,
+        cancelable: true,
+        ios: {
+          presentationStyle: UIModalPresentationStyle.FullScreen,
+        },
       });
     } catch {
       this.showUnavailable('Unable to open truck equipment.');

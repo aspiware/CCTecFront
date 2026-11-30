@@ -316,3 +316,21 @@ export interface EzeeOrdersByDateResponse {
     }>;
   };
 }
+export interface EzeeTruckEquipmentUnit {
+  id: string;
+  serial: string | null;
+}
+
+export interface EzeeTruckEquipmentGroup {
+  id: string;
+  name: string;
+  quantity: number;
+  units: EzeeTruckEquipmentUnit[];
+}
+
+export interface EzeeTruckEquipmentDetail extends EzeeTruckEquipmentUnit {
+  mac: string | null;
+  model: string | null;
+  manufacturer: string | null;
+  headEnd: string | null;
+}

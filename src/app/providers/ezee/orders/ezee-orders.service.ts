@@ -6,6 +6,8 @@ import { BehaviorSubject, finalize, Observable, of, Subject, tap, timeout } from
 import { ConfigService } from '../../../shared/services/config.service';
 import {
   EzeeOrderGroup,
+  EzeeTruckEquipmentDetail,
+  EzeeTruckEquipmentGroup,
   EzeeOrderChargeUpdate,
   EzeeChargeOptionsResponse,
   EzeeAddOrderNoteResponse,
@@ -48,10 +50,18 @@ export class EzeeOrdersService {
   private readonly historyErrorSubject = new Subject<string>();
   private historyRequestId = 0;
 
-  public getTruckEquipment(): Observable<{ data: { total: number; equipment: Array<{ id: string; name: string; quantity: number }> } }> {
+  public getTruckEquipment(): Observable<{ data: { total: number; equipment: EzeeTruckEquipmentGroup[] } }> {
     const headers = new HttpHeaders({ Authorization: `Bearer ${getString('token', '')}` });
-    return this.httpClient.get<{ data: { total: number; equipment: Array<{ id: string; name: string; quantity: number }> } }>(
+    return this.httpClient.get<{ data: { total: number; equipment: EzeeTruckEquipmentGroup[] } }>(
       `${this.configService.getUrlBase()}/ezee-fiber/orders/truck-equipment`, { headers }
+    ).pipe(timeout(20000));
+  }
+
+  public getTruckEquipmentDetail(groupId: string, id: string): Observable<{ data: EzeeTruckEquipmentDetail }> {
+    const headers = new HttpHeaders({ Authorization: `Bearer ${getString('token', '')}` });
+    return this.httpClient.get<{ data: EzeeTruckEquipmentDetail }>(
+      `${this.configService.getUrlBase()}/ezee-fiber/orders/truck-equipment/${encodeURIComponent(groupId)}/${encodeURIComponent(id)}`,
+      { headers }
     ).pipe(timeout(20000));
   }
 
