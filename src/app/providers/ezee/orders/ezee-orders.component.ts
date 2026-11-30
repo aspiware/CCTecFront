@@ -20,7 +20,7 @@ import { EzeeOrderPackagesComponent } from './ezee-order-packages.component';
 import { EzeeWorkOrderInfoComponent } from './ezee-work-order-info.component';
 import { EzeeOspTicketComponent } from './ezee-osp-ticket.component';
 import { EzeeInstallNoteComponent } from './ezee-install-note.component';
-import { shareEzeeImage, shareEzeeOrderScreenshot } from '../ezee-file';
+import { openEzeeFile, shareEzeeImage, shareEzeeOrderScreenshot } from '../ezee-file';
 import { EzeeTimestampCameraService } from './ezee-timestamp-camera.service';
 import { EzeeOrderPhotosComponent } from './ezee-order-photos.component';
 
@@ -40,6 +40,7 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
   @Input() public historyMode = false;
   public orders = new ObservableArray<EzeeOrderListItem>([]);
   public isLoading = false;
+  public isExportingWeeklyReport = false;
   public errorMessage = '';
   public reportDate = '';
   public reportDateValue = new Date();
@@ -218,6 +219,37 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
     this.reloadOrders();
     if (!this.historyMode) {
       this.loadWeeklyTotal(true);
+    }
+  }
+
+  public async onOrdersReportExport(): Promise<void> {
+    if (this.isExportingWeeklyReport) {
+      return;
+    }
+
+    this.isExportingWeeklyReport = true;
+    this.cdr.markForCheck();
+    try {
+      const report = await this.summaryService.downloadOrdersReport({
+        startDate: this.formatDateParam(this.startDate),
+        endDate: this.formatDateParam(this.endDate),
+      });
+      if (!this.subscriptions.closed && !openEzeeFile(report.path, 'Open Orders Report')) {
+        throw new Error('Unable to open the downloaded orders report.');
+      }
+    } catch (error) {
+      if (!this.subscriptions.closed) {
+        await alert({
+          title: 'Export Orders Report',
+          message: error instanceof Error ? error.message : 'Unable to download the orders report.',
+          okButtonText: 'OK',
+        });
+      }
+    } finally {
+      this.isExportingWeeklyReport = false;
+      if (!this.subscriptions.closed) {
+        this.cdr.markForCheck();
+      }
     }
   }
 

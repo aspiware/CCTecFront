@@ -138,9 +138,16 @@ export class EzeeSummaryService {
   }
 
   public downloadCurrentWeekOrdersReport(): Promise<File> {
+    return this.downloadOrdersReport();
+  }
+
+  public downloadOrdersReport(range?: { startDate: string; endDate: string }): Promise<File> {
     const token = getString('token', '');
+    const query = range
+      ? `?startDate=${encodeURIComponent(range.startDate)}&endDate=${encodeURIComponent(range.endDate)}`
+      : '';
     return Http.request({
-      url: `${this.configService.getUrlBase()}/ezee-fiber/orders/export`,
+      url: `${this.configService.getUrlBase()}/ezee-fiber/orders/export${query}`,
       method: 'GET',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -149,7 +156,7 @@ export class EzeeSummaryService {
       timeout: 60000,
     }).then((response) => {
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        let message = 'Unable to download the weekly report.';
+        let message = 'Unable to download the orders report.';
         try {
           const errorBody = response.content?.toJSON();
           message = String(errorBody?.message || message);
@@ -160,7 +167,7 @@ export class EzeeSummaryService {
       }
 
       if (!response.content) {
-        throw new Error('The weekly report response was empty.');
+        throw new Error('The orders report response was empty.');
       }
 
       const contentDisposition = this.getHeader(response.headers, 'content-disposition');
