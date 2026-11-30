@@ -5,6 +5,11 @@ import { finalize, Subscription } from 'rxjs';
 import { EzeeTruckEquipmentDetail, EzeeTruckEquipmentGroup, EzeeTruckEquipmentUnit } from './ezee-order.model';
 import { EzeeOrdersService } from './ezee-orders.service';
 
+interface EquipmentSubgroup {
+  name: string;
+  units: EzeeTruckEquipmentUnit[];
+}
+
 @Component({
   standalone: true,
   selector: 'app-ezee-truck-equipment',
@@ -42,13 +47,23 @@ import { EzeeOrdersService } from './ezee-orders.service';
               <Label col="3" class="fas inventory-name" verticalAlignment="middle"
                 [text]="expandedGroupId === item.id ? '&#xf077;' : '&#xf078;'"></Label>
             </GridLayout>
-              <StackLayout *ngIf="expandedGroupId === item.id">
-                <StackLayout *ngFor="let unit of item.units" class="inventory-unit"
-                  accessibilityRole="button" (tap)="showDetail(item, unit)">
-                  <Label [text]="unit.brand || (item.id === '650' ? 'Router' : item.name)"
-                    fontWeight="bold" textWrap="true"></Label>
-                  <Label [text]="unit.id === loadingUnitId ? 'Loading…' : (unit.serial ? unit.id + ' · ' + unit.serial : unit.id)"
-                    textWrap="true" fontSize="13"></Label>
+              <StackLayout *ngIf="expandedGroupId === item.id" class="inventory-branch">
+                <StackLayout *ngFor="let subgroup of item.subgroups">
+                  <GridLayout columns="*,auto,auto" class="inventory-subgroup" accessibilityRole="button"
+                    (tap)="toggleSubgroup(subgroup.name)">
+                    <Label [text]="subgroup.name" fontWeight="bold" textWrap="true" verticalAlignment="middle"></Label>
+                    <Label col="1" [text]="subgroup.units.length" class="inventory-badge" verticalAlignment="middle"></Label>
+                    <Label col="2" class="fas inventory-name" verticalAlignment="middle"
+                      [text]="expandedSubgroup === subgroup.name ? '&#xf077;' : '&#xf078;'"></Label>
+                  </GridLayout>
+                  <StackLayout *ngIf="expandedSubgroup === subgroup.name">
+                    <StackLayout *ngFor="let unit of subgroup.units" class="inventory-unit"
+                      accessibilityRole="button" (tap)="showDetail(item, unit)">
+                      <Label [text]="unit.id === loadingUnitId ? 'Loading…' : unit.id"
+                        fontWeight="bold" textWrap="true"></Label>
+                      <Label *ngIf="unit.serial" [text]="unit.serial" textWrap="true" fontSize="13"></Label>
+                    </StackLayout>
+                  </StackLayout>
                 </StackLayout>
               </StackLayout>
             </StackLayout>
@@ -81,6 +96,14 @@ import { EzeeOrdersService } from './ezee-orders.service';
       padding: 10;
     }
     .inventory-name { font-size: 15; margin: 0 10; }
+    .inventory-branch { margin-left: 12; }
+    .inventory-subgroup {
+      padding: 8 10;
+      margin-bottom: 6;
+      min-height: 44;
+      border-radius: 8;
+      background-color: rgba(100, 116, 139, 0.12);
+    }
     .inventory-unit {
       padding: 10 12;
       margin: 0 0 6 12;
@@ -102,8 +125,9 @@ import { EzeeOrdersService } from './ezee-orders.service';
 })
 export class EzeeTruckEquipmentComponent implements OnInit, OnDestroy {
   public readonly isDarkTheme = Application.systemAppearance() === 'dark';
-  public equipment: EzeeTruckEquipmentGroup[] = [];
+  public equipment: Array<EzeeTruckEquipmentGroup & { subgroups: EquipmentSubgroup[] }> = [];
   public expandedGroupId?: string;
+  public expandedSubgroup?: string;
   public loadingUnitId?: string;
   private readonly unitDetails = new Map<EzeeTruckEquipmentUnit, EzeeTruckEquipmentDetail>();
   public total = 0;
@@ -141,7 +165,10 @@ export class EzeeTruckEquipmentComponent implements OnInit, OnDestroy {
     ).subscribe({
       next: ({ data }) => {
         this.total = data.total;
-        this.equipment = data.equipment;
+        this.equipment = data.equipment.map((group) => ({
+          ...group,
+          subgroups: this.getSubgroups(group),
+        }));
       },
       error: (error) => {
         this.errorMessage = error?.error?.message || 'Unable to load truck equipment.';
@@ -155,6 +182,28 @@ export class EzeeTruckEquipmentComponent implements OnInit, OnDestroy {
 
   public toggleGroup(id: string): void {
     this.expandedGroupId = this.expandedGroupId === id ? undefined : id;
+    this.expandedSubgroup = undefined;
+  }
+
+  public toggleSubgroup(name: string): void {
+    this.expandedSubgroup = this.expandedSubgroup === name ? undefined : name;
+  }
+
+  private getSubgroups(group: EzeeTruckEquipmentGroup): EquipmentSubgroup[] {
+    const groups = new Map<string, EquipmentSubgroup>();
+    for (const unit of group.units ?? []) {
+      const prefix = unit.id.slice(0, 3).toUpperCase();
+      let name = unit.brand || (group.id === '879' ? 'Other ONUs' : group.name);
+      if (group.id === '650') {
+        name = prefix === 'GGB' ? 'eero Max 7 (GGB)'
+          : prefix === 'GGC' ? 'eero Pro 7 (GGC)'
+          : 'Other Routers';
+      }
+      const subgroup = groups.get(name) ?? { name, units: [] };
+      subgroup.units.push(unit);
+      groups.set(name, subgroup);
+    }
+    return [...groups.values()];
   }
 
   public showDetail(group: EzeeTruckEquipmentGroup, unit: EzeeTruckEquipmentUnit): void {
