@@ -174,3 +174,43 @@
   font-size: 14;
   font-weight: 600;
 }
+
+.photos-modal.photos-light,
+.photos-page.photos-light {
+  background-color: #f2f2f7;
+  color: #1c1c1e;
+}
+
+.photos-light {
+  .photos-header,
+  .screenshot-option {
+    background-color: #ffffff;
+  }
+
+  .photos-subtitle,
+  .photos-address,
+  .screenshot-subtitle,
+  .empty-icon,
+  .empty-text {
+    color: #636366;
+  }
+
+  .close-button,
+  .photo-cell {
+    background-color: #e5e5ea;
+  }
+
+  .close-button {
+    color: #1c1c1e;
+  }
+
+  .close-button,
+  .screenshot-option {
+    border-color: #d1d1d6;
+  }
+
+  .header-button,
+  .share-button-label {
+    color: #005fbe;
+  }
+}

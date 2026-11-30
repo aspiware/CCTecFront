@@ -1,5 +1,5 @@
-<ModalStack dismissEnabled="true" class="photos-modal">
-  <GridLayout rows="auto,*,auto" class="photos-page">
+<ModalStack dismissEnabled="true" [class]="isDarkTheme ? 'photos-modal' : 'photos-modal photos-light'">
+  <GridLayout rows="auto,*,auto" [class]="isDarkTheme ? 'photos-page' : 'photos-page photos-light'">
     <GridLayout row="0" rows="auto,auto" class="photos-header">
       <GridLayout row="0" columns="auto,*,auto">
         <Button col="0" text="&#xf00d;" class="fas close-button" accessibilityLabel="Close Order Photos"

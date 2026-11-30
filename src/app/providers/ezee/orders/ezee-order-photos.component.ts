@@ -3,11 +3,13 @@ import {
   Component,
   ElementRef,
   NO_ERRORS_SCHEMA,
+  OnDestroy,
   OnInit,
   ViewChild,
 } from '@angular/core';
 import { ModalDialogParams, NativeScriptCommonModule } from '@nativescript/angular';
 import {
+  Application,
   GestureStateTypes,
   PanGestureEventData,
   Screen,
@@ -33,7 +35,12 @@ import { EzeeOrdersService } from './ezee-orders.service';
   templateUrl: './ezee-order-photos.component.html',
   styleUrl: './ezee-order-photos.component.scss',
 })
-export class EzeeOrderPhotosComponent implements OnInit {
+export class EzeeOrderPhotosComponent implements OnInit, OnDestroy {
+  public isDarkTheme = Application.systemAppearance() === 'dark';
+  private readonly onAppearanceChanged = () => {
+    this.isDarkTheme = Application.systemAppearance() === 'dark';
+    this.cdr.detectChanges();
+  };
   @ViewChild('previousPreviewImage', { static: false }) private previousPreviewImageRef?: ElementRef<View>;
   @ViewChild('previewImage', { static: false }) private previewImageRef?: ElementRef<View>;
   @ViewChild('nextPreviewImage', { static: false }) private nextPreviewImageRef?: ElementRef<View>;
@@ -90,8 +97,13 @@ export class EzeeOrderPhotosComponent implements OnInit {
   }
 
   public ngOnInit(): void {
+    Application.on(Application.systemAppearanceChangedEvent, this.onAppearanceChanged);
     this.updatePhotoSettings();
     this.loadPhotos();
+  }
+
+  public ngOnDestroy(): void {
+    Application.off(Application.systemAppearanceChangedEvent, this.onAppearanceChanged);
   }
 
   public get selectedCount(): number {
