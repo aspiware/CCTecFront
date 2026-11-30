@@ -24,6 +24,8 @@ import { shareEzeeImage, shareEzeeImages, shareEzeeOrderScreenshot } from '../ez
 import { EzeeTimestampCameraService } from './ezee-timestamp-camera.service';
 import { EzeeOrderPhotosComponent } from './ezee-order-photos.component';
 
+declare const CIFilter: any;
+
 @Component({
   standalone: true,
   selector: 'app-ezee-orders',
@@ -33,6 +35,8 @@ import { EzeeOrderPhotosComponent } from './ezee-order-photos.component';
   styleUrl: '../../../today/today.component.scss',
 })
 export class EzeeOrdersComponent implements OnInit, OnDestroy {
+  private static readonly GOOGLE_REVIEW_URL =
+    'https://search.google.com/local/writereview?placeid=ChIJfWXOqmLLQIYR_y_HQflTGCA';
   @Input() public historyMode = false;
   public orders = new ObservableArray<EzeeOrderListItem>([]);
   public isLoading = false;
@@ -70,10 +74,7 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
   public mainMenuR: Item = {
     name: 'Main Menu Right',
     options: [
-      { name: 'Location', icon: 'mappin.and.ellipse' },
-      { name: 'Gate Codes', icon: 'square.grid.3x3' },
-      { name: 'Customer Consent', icon: 'signature' },
-      { name: 'Order Tools', icon: 'waveform.path.ecg.rectangle' },
+      { name: 'Google Review QR', icon: 'qrcode' },
       { name: 'Report Bug', icon: 'bubble.left.and.exclamationmark.bubble.right' },
       {
         name: 'Log Out',
@@ -252,12 +253,89 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
 
   public onSelectedMainMenuR(event: MenuEvent): void {
     const selected = this.mainMenuR.options[event?.index ?? 0];
-    if (event?.index === 5) {
-      this.configService.logout();
-      this.routerExtensions.navigate(['/login'], { clearHistory: true });
+
+    switch (selected?.name) {
+      case 'Google Review QR':
+        this.showGoogleReviewQr();
+        return;
+      case 'Log Out':
+        this.configService.logout();
+        this.routerExtensions.navigate(['/login'], { clearHistory: true });
+        return;
+    }
+
+    this.showUnavailable(`${selected?.name || 'This option'} is not connected for Ezee Fiber yet.`);
+  }
+
+  private showGoogleReviewQr(): void {
+    if (!__IOS__) {
+      Utils.openUrl(EzeeOrdersComponent.GOOGLE_REVIEW_URL);
       return;
     }
-    this.showUnavailable(`${selected?.name || 'This option'} is not connected for Ezee Fiber yet.`);
+
+    const messageData = NSString.stringWithString(EzeeOrdersComponent.GOOGLE_REVIEW_URL)
+      .dataUsingEncoding(NSUTF8StringEncoding);
+    const filter = CIFilter.filterWithName('CIQRCodeGenerator');
+    filter.setValueForKey(messageData, 'inputMessage');
+    filter.setValueForKey('M', 'inputCorrectionLevel');
+    const outputImage = filter.outputImage;
+    if (!outputImage) {
+      this.showUnavailable('Unable to generate the Google Review QR.');
+      return;
+    }
+
+    const qrImage = UIImage.imageWithCIImageScaleOrientation(
+      outputImage.imageByApplyingTransform(CGAffineTransformMakeScale(12, 12)),
+      UIScreen.mainScreen.scale,
+      UIImageOrientation.Up
+    );
+    const controller = UIViewController.new();
+    controller.modalPresentationStyle = UIModalPresentationStyle.FullScreen;
+    controller.view.backgroundColor = UIColor.systemBackgroundColor;
+
+    const bounds = UIScreen.mainScreen.bounds;
+    const titleLabel = UILabel.alloc().initWithFrame(
+      CGRectMake(24, 72, bounds.size.width - 48, 36)
+    );
+    titleLabel.text = 'Google Review';
+    titleLabel.textAlignment = NSTextAlignment.Center;
+    titleLabel.font = UIFont.boldSystemFontOfSize(24);
+    titleLabel.textColor = UIColor.labelColor;
+    controller.view.addSubview(titleLabel);
+
+    const qrSize = Math.min(300, bounds.size.width - 64);
+    const qrCard = UIView.alloc().initWithFrame(
+      CGRectMake((bounds.size.width - qrSize) / 2, (bounds.size.height - qrSize) / 2, qrSize, qrSize)
+    );
+    qrCard.backgroundColor = UIColor.whiteColor;
+    qrCard.layer.cornerRadius = 16;
+    controller.view.addSubview(qrCard);
+
+    const padding = 18;
+    const qrView = UIImageView.alloc().initWithFrame(
+      CGRectMake(padding, padding, qrSize - padding * 2, qrSize - padding * 2)
+    );
+    qrView.image = qrImage;
+    qrView.contentMode = UIViewContentMode.ScaleAspectFit;
+    qrCard.addSubview(qrView);
+
+    const closeButton = UIButton.buttonWithType(UIButtonType.System);
+    closeButton.frame = CGRectMake(20, 48, 72, 44);
+    closeButton.setTitleForState('Close', UIControlState.Normal);
+    closeButton.titleLabel.font = UIFont.boldSystemFontOfSize(17);
+    closeButton.addActionForControlEvents(
+      UIAction.actionWithHandler(() => {
+        controller.dismissViewControllerAnimatedCompletion(true, null);
+      }),
+      UIControlEvents.TouchUpInside
+    );
+    controller.view.addSubview(closeButton);
+
+    let presenter = Application.ios?.rootController as UIViewController;
+    while (presenter?.presentedViewController) {
+      presenter = presenter.presentedViewController;
+    }
+    presenter?.presentViewControllerAnimatedCompletion(controller, true, null);
   }
 
   public selected(_event: MenuEvent, _item?: any): void {

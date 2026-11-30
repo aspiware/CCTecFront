@@ -24,13 +24,6 @@
     </StackLayout>
   </ActionItem>
 
-  <ActionItem *ngIf="isOnShift" ios.position="left">
-    <StackLayout>
-      <MenuButton [useSFIcon]="true" [sfIconName]="'fork.knife.circle'" [options]="[]"
-        (selected)="selected($event, item)">
-      </MenuButton>
-    </StackLayout>
-  </ActionItem>
 </ActionBar>
 
 <StackLayout [class]="'container ' + (isDarkTheme ? 'theme-dark' : 'theme-light')" (loaded)="onRootLoaded()">
