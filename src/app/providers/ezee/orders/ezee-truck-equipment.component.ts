@@ -2,7 +2,7 @@ import { ChangeDetectorRef, Component, NO_ERRORS_SCHEMA, OnDestroy, OnInit } fro
 import { ModalDialogParams, NativeScriptCommonModule } from '@nativescript/angular';
 import { Application, alert } from '@nativescript/core';
 import { finalize, Subscription } from 'rxjs';
-import { EzeeTruckEquipmentGroup, EzeeTruckEquipmentUnit } from './ezee-order.model';
+import { EzeeTruckEquipmentDetail, EzeeTruckEquipmentGroup, EzeeTruckEquipmentUnit } from './ezee-order.model';
 import { EzeeOrdersService } from './ezee-orders.service';
 
 @Component({
@@ -43,9 +43,13 @@ import { EzeeOrdersService } from './ezee-orders.service';
                 [text]="expandedGroupId === item.id ? '&#xf077;' : '&#xf078;'"></Label>
             </GridLayout>
               <StackLayout *ngIf="expandedGroupId === item.id">
-                <Button *ngFor="let unit of item.units" class="inventory-button"
-                  [text]="unit.id === loadingUnitId ? 'Loading…' : (unit.serial ? unit.id + ' · ' + unit.serial : unit.id)"
-                  [isEnabled]="!loadingUnitId" (tap)="showDetail(item, unit)"></Button>
+                <StackLayout *ngFor="let unit of item.units" class="inventory-unit"
+                  accessibilityRole="button" (tap)="showDetail(item, unit)">
+                  <Label [text]="unit.brand || (item.id === '650' ? 'Router' : item.name)"
+                    fontWeight="bold" textWrap="true"></Label>
+                  <Label [text]="unit.id === loadingUnitId ? 'Loading…' : (unit.serial ? unit.id + ' · ' + unit.serial : unit.id)"
+                    textWrap="true" fontSize="13"></Label>
+                </StackLayout>
               </StackLayout>
             </StackLayout>
           </StackLayout>
@@ -77,6 +81,13 @@ import { EzeeOrdersService } from './ezee-orders.service';
       padding: 10;
     }
     .inventory-name { font-size: 15; margin: 0 10; }
+    .inventory-unit {
+      padding: 10 12;
+      margin: 0 0 6 12;
+      min-height: 44;
+      border-radius: 8;
+      background-color: rgba(100, 116, 139, 0.08);
+    }
     .inventory-badge {
       background-color: #dbeafe;
       color: #153656;
@@ -94,6 +105,7 @@ export class EzeeTruckEquipmentComponent implements OnInit, OnDestroy {
   public equipment: EzeeTruckEquipmentGroup[] = [];
   public expandedGroupId?: string;
   public loadingUnitId?: string;
+  private readonly unitDetails = new Map<EzeeTruckEquipmentUnit, EzeeTruckEquipmentDetail>();
   public total = 0;
   public isLoading = false;
   public errorMessage = '';
@@ -149,6 +161,11 @@ export class EzeeTruckEquipmentComponent implements OnInit, OnDestroy {
     if (this.loadingUnitId) {
       return;
     }
+    const detail = this.unitDetails.get(unit);
+    if (detail) {
+      this.openDetail(detail);
+      return;
+    }
     this.loadingUnitId = unit.id;
     this.subscriptions.add(this.ordersService.getTruckEquipmentDetail(group.id, unit.id).pipe(
       finalize(() => {
@@ -159,19 +176,8 @@ export class EzeeTruckEquipmentComponent implements OnInit, OnDestroy {
       })
     ).subscribe({
       next: ({ data }) => {
-        const fields = [
-          ['ID', data.id],
-          ['Serial', data.serial],
-          ['MAC', data.mac],
-          ['Model', data.model],
-          ['Manufacturer', data.manufacturer],
-          ['Head End', data.headEnd],
-        ];
-        void alert({
-          title: 'Equipment Details',
-          message: fields.filter(([, value]) => value).map(([label, value]) => `${label}: ${value}`).join('\n'),
-          okButtonText: 'OK',
-        });
+        this.unitDetails.set(unit, data);
+        this.openDetail(data);
       },
       error: (error) => void alert({
         title: 'Equipment Details',
@@ -179,6 +185,22 @@ export class EzeeTruckEquipmentComponent implements OnInit, OnDestroy {
         okButtonText: 'OK',
       }),
     }));
+  }
+
+  private openDetail(data: EzeeTruckEquipmentDetail): void {
+    const fields = [
+      ['ID', data.id],
+      ['Serial', data.serial],
+      ['MAC', data.mac],
+      ['Model', data.model],
+      ['Manufacturer', data.manufacturer],
+      ['Head End', data.headEnd],
+    ];
+    void alert({
+      title: 'Equipment Details',
+      message: fields.filter(([, value]) => value).map(([label, value]) => `${label}: ${value}`).join('\n'),
+      okButtonText: 'OK',
+    });
   }
 
   public equipmentLabel(name: string): string {

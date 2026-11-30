@@ -319,6 +319,7 @@ export interface EzeeOrdersByDateResponse {
 export interface EzeeTruckEquipmentUnit {
   id: string;
   serial: string | null;
+  brand?: string | null;
 }
 
 export interface EzeeTruckEquipmentGroup {
