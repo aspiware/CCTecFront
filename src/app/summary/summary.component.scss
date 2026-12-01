@@ -75,3 +75,13 @@
 .container.theme-dark .line-row {
   border-top-color: rgba(128, 128, 128, 0.24);
 }
+.week-chart { margin-bottom: 10; }
+.week-chart-row { min-height: 30; }
+.week-chart-day { font-size: 13; font-weight: 600; }
+.week-chart-track { height: 10; border-radius: 5; background-color: #e7edf5; margin-right: 10; }
+.week-chart-bar { height: 10; border-radius: 5; background-color: #1769c4; }
+.week-chart-bar.week-chart-negative { background-color: #be463c; }
+.week-chart-value { font-size: 13; font-weight: 600; text-align: right; min-width: 76; }
+.container.theme-dark .week-chart-track { background-color: #303744; }
+.container.theme-dark .week-chart-bar { background-color: #65aaff; }
+.container.theme-dark .week-chart-bar.week-chart-negative { background-color: #ff8279; }

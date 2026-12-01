@@ -70,13 +70,18 @@
         <Label text="Current Week Average" class="section-title"></Label>
 
         <StackLayout class="card">
-          <GridLayout
-            *ngFor="let totalPerDay of weekAverage.totalsPerDay; let i = index"
-            columns="*, auto"
-            [class.line-row]="i > 0">
-            <Label col="0" [text]="totalPerDay.date | date: 'EEEE'"></Label>
-            <Label col="1" [text]="totalPerDay.total | currency" textAlignment="right"></Label>
-          </GridLayout>
+          <StackLayout *ngIf="weekAverage.totalsPerDay?.length && weekChartScale as scale" class="week-chart">
+            <GridLayout *ngFor="let totalPerDay of weekAverage.totalsPerDay"
+              columns="42,*,auto" class="week-chart-row"
+              [accessibilityLabel]="(totalPerDay.date | date: 'EEEE') + ', ' + (totalPerDay.total | currency)">
+              <Label col="0" [text]="totalPerDay.date | date: 'EEE'" class="week-chart-day" verticalAlignment="center"></Label>
+              <GridLayout col="1" class="week-chart-track" verticalAlignment="center">
+                <StackLayout [width]="weekBarWidth(totalPerDay.total, scale)" horizontalAlignment="left"
+                  class="week-chart-bar" [class.week-chart-negative]="totalPerDay.total < 0"></StackLayout>
+              </GridLayout>
+              <Label col="2" [text]="totalPerDay.total | currency" class="week-chart-value" verticalAlignment="center"></Label>
+            </GridLayout>
+          </StackLayout>
 
           <GridLayout columns="*, auto" class="line-row">
             <Label col="0" text="Daily Average" class="bold"></Label>

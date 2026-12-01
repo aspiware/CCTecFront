@@ -9,6 +9,7 @@ import {
   EzeeSummaryService,
 } from './ezee-summary.service';
 import { openEzeeFile } from '../ezee-file';
+import { weekBarWidth, weekChartScale } from '../../../summary/week-chart';
 
 @Component({
   standalone: true,
@@ -19,6 +20,11 @@ import { openEzeeFile } from '../ezee-file';
   styleUrl: '../../../summary/summary.component.scss',
 })
 export class EzeeHomeComponent implements OnInit, OnDestroy {
+  public readonly weekBarWidth = weekBarWidth;
+
+  public get weekChartScale(): number {
+    return weekChartScale(this.weekAverage.totalsPerDay ?? []);
+  }
   public showWeeklyReportExport = true;
   public isExportingWeeklyReport = false;
   public showMeterRentalAmount = false;

@@ -5,6 +5,7 @@ import { CommonModule } from '@angular/common';
 import { UsersService } from "~/app/shared/services/users.service";
 import { UserModel } from '../shared/models/user.model';
 import { Application, Page } from '@nativescript/core';
+import { weekBarWidth, weekChartScale } from './week-chart';
 
 @Component({
   standalone: true,
@@ -23,6 +24,12 @@ export class SummaryComponent implements OnInit, OnDestroy {
   public isSyncing = false;
   public user: UserModel;
   public weekAverage: any = {};
+
+  public get weekChartScale(): number {
+    return weekChartScale(this.weekAverage.totalsPerDay ?? []);
+  }
+
+  public readonly weekBarWidth = weekBarWidth;
   public summaryAmount: any = {
     meterRent: 0,
     billingPlatform: 0,
