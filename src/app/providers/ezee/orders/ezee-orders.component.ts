@@ -94,10 +94,22 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
       { name: 'Go Enroute', icon: 'car.fill' },
       { name: 'Go In Progress', icon: 'wrench.fill' },
       { name: 'Pre-Provision', icon: 'shippingbox.fill' },
-      { name: 'Add Note', icon: 'note.text.badge.plus' },
-      { name: 'Add Install Note', icon: 'text.badge.plus' },
-      { name: 'OSP Template', icon: 'ticket.fill' },
-      { name: 'TDF Template', icon: 'ticket' },
+      {
+        name: 'Notes',
+        icon: 'note.text',
+        children: [
+          { name: 'Add Note', icon: 'note.text.badge.plus' },
+          { name: 'Add Install Note', icon: 'text.badge.plus' },
+        ],
+      },
+      {
+        name: 'Referral Templates',
+        icon: 'doc.on.doc',
+        children: [
+          { name: 'OSP Template', icon: 'ticket.fill' },
+          { name: 'TDF Template', icon: 'ticket' },
+        ],
+      },
       { name: 'Finalize', icon: 'checkmark.circle.fill' },
     ],
   };
@@ -507,7 +519,12 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
 
   public onSelectedOrderMenu(event: MenuEvent, order: EzeeOrderListItem): void {
     this.selectOrder(order);
-    const selected = this.orderMenu.options[event?.index ?? 0];
+    const option = this.orderMenu.options[event?.index];
+    const childIndex = event?.path?.[1];
+    const selected = childIndex === undefined ? option : option?.children?.[childIndex];
+    if (selected?.children?.length) {
+      return;
+    }
     switch (selected?.name) {
       case 'Go Enroute':
         this.setOrderEnroute(order);
