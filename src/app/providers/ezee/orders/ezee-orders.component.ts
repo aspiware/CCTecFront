@@ -8,6 +8,7 @@ import { EzeeOrderListItem } from './ezee-order.model';
 import { MenuEvent } from '../../../shared/components/menu-button/common';
 import { Item } from '../../../shared/components/menu-button/item';
 import { ConfigService } from '../../../shared/services/config.service';
+import { UsersService } from '../../../shared/services/users.service';
 import { CustomerInfoComponent } from '../../../customer-info/customer-info.component';
 import { EzeeEditOrderComponent } from './ezee-edit-order.component';
 import { EzeeOrderHistoryComponent } from './ezee-order-history.component';
@@ -128,6 +129,7 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
   constructor(
     private ordersService: EzeeOrdersService,
     private smsSettingsService: EzeeSmsSettingsService,
+    private usersService: UsersService,
     private cdr: ChangeDetectorRef,
     private page: Page,
     private configService: ConfigService,
@@ -999,6 +1001,12 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
     const emails = order.customer?.emails || [];
     const customerName = order.customer?.firstName || order.customer?.fullName || 'customer';
     const appointmentTime = this.formatAppointmentTime(order.timeFrom);
+    const technician = this.usersService.getUser();
+    const techName = [technician?.name, technician?.lastname]
+      .map((part) => part?.trim())
+      .filter(Boolean)
+      .join(' ');
+    const techNumber = String(technician?.techCode || technician?.techNumber || '').trim();
     return {
       ...order,
       accountNumber: order.customer?.subscriberNumber,
@@ -1006,7 +1014,7 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
       hideXfinityAppUsername: true,
       hideSurveyActions: true,
       availabilitySmsText: renderEzeeSms('availability', customerName, appointmentTime, smsSettings),
-      googleReviewSmsText: renderEzeeSms('google-review', customerName, appointmentTime, smsSettings),
+      googleReviewSmsText: renderEzeeSms('google-review', customerName, appointmentTime, smsSettings, { techName, techNumber }),
       customer: {
         ...order.customer,
         homePhoneNumber: phones[0]?.value || null,

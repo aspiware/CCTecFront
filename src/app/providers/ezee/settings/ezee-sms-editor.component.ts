@@ -1,7 +1,7 @@
 import { ChangeDetectorRef, Component, NO_ERRORS_SCHEMA, ViewRef } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { NativeScriptCommonModule, RouterExtensions } from '@nativescript/angular';
-import { alert } from '@nativescript/core';
+import { alert, Application } from '@nativescript/core';
 import { firstValueFrom } from 'rxjs';
 import { EzeeSmsSettingsService, EzeeSmsType, readEzeeSms } from './ezee-sms-templates';
 
@@ -11,26 +11,48 @@ import { EzeeSmsSettingsService, EzeeSmsType, readEzeeSms } from './ezee-sms-tem
   schemas: [NO_ERRORS_SCHEMA],
   template: `
     <ActionBar class="action-bar" [title]="title"></ActionBar>
-    <ScrollView>
+    <ScrollView [class]="isDarkTheme ? 'sms-editor sms-dark' : 'sms-editor'">
       <StackLayout padding="16">
         <ActivityIndicator *ngIf="busy" [busy]="true" width="28" height="28"></ActivityIndicator>
         <Label *ngIf="error" [text]="error" textWrap="true"></Label>
         <Button *ngIf="!loaded && !busy" text="Retry" (tap)="load()"></Button>
-        <StackLayout *ngIf="loaded" [isEnabled]="!busy">
-        <Label [text]="hint" textWrap="true" marginBottom="16"></Label>
-        <Label text="English" fontWeight="bold"></Label>
-        <TextView [text]="templates.english" (textChange)="templates.english = $event.value"
-          height="150" marginBottom="16"></TextView>
-        <Label text="Spanish" fontWeight="bold"></Label>
-        <TextView [text]="templates.spanish" (textChange)="templates.spanish = $event.value"
-          height="150" marginBottom="16"></TextView>
-        <Button text="Save" (tap)="save()"></Button>
+        <StackLayout *ngIf="loaded">
+          <StackLayout class="sms-card">
+            <Label text="English" class="sms-label"></Label>
+            <TextView class="sms-input" hint="Write the English message" accessibilityLabel="English SMS message"
+              [isEnabled]="!busy" [text]="templates.english" (textChange)="templates.english = $event.value"></TextView>
+          </StackLayout>
+          <StackLayout class="sms-card">
+            <Label text="Español" class="sms-label"></Label>
+            <TextView class="sms-input" hint="Escribe el mensaje en español" accessibilityLabel="Mensaje SMS en español"
+              [isEnabled]="!busy" [text]="templates.spanish" (textChange)="templates.spanish = $event.value"></TextView>
+          </StackLayout>
+          <Label [text]="hint" class="sms-hint" textWrap="true"></Label>
+          <Button text="Save" class="sms-save" [isEnabled]="!busy" (tap)="save()"></Button>
         </StackLayout>
       </StackLayout>
     </ScrollView>
   `,
+  styles: [`
+    .sms-editor { background-color: #f2f2f7; }
+    .sms-card { background-color: #ffffff; border-radius: 16; padding: 14; margin-bottom: 14; }
+    .sms-label { color: #1c1c1e; font-size: 16; font-weight: bold; margin-bottom: 8; }
+    .sms-input {
+      background-color: #f6f6fa; color: #1c1c1e; placeholder-color: #636366;
+      border-width: 1; border-color: #c7c7cc; border-radius: 10;
+      padding: 12; margin: 0; height: 150; font-size: 16;
+    }
+    .sms-hint { color: #51515a; font-size: 13; margin: 0 4 16; }
+    .sms-save { background-color: #005bbb; color: #ffffff; border-radius: 12; min-height: 48; font-weight: bold; }
+    .sms-dark { background-color: #111113; }
+    .sms-dark .sms-card { background-color: #1c1c1e; }
+    .sms-dark .sms-label { color: #ffffff; }
+    .sms-dark .sms-input { background-color: #2c2c2e; color: #ffffff; placeholder-color: #aeaeb2; border-color: #636366; }
+    .sms-dark .sms-hint { color: #c7c7cc; }
+  `],
 })
 export class EzeeSmsEditorComponent {
+  public readonly isDarkTheme = Application.systemAppearance() === 'dark';
   private readonly type: EzeeSmsType;
   public readonly title: string;
   public readonly hint: string;
@@ -49,7 +71,7 @@ export class EzeeSmsEditorComponent {
     this.title = this.type === 'availability' ? 'Availability' : 'Google Review';
     this.hint = this.type === 'availability'
       ? 'Use {customer} for the customer name and {time} for the appointment time.'
-      : 'Use {customer} for the customer name and {reviewLink} for the review link.';
+      : 'Use {customer} for the customer name, {techName} for the technician name, {techNumber} for the technician number, and {reviewLink} for the review link.';
     this.templates = readEzeeSms(this.type);
   }
 
