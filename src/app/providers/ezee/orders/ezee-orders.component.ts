@@ -967,6 +967,10 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
       return;
     }
     this.selectOrder(order);
+    if (this.historyMode) {
+      void this.openCustomerInfo(order);
+      return;
+    }
     this.withOrderCustomer(order, (orderWithCustomer) => this.openCustomerInfo(orderWithCustomer));
   }
 
@@ -1043,7 +1047,7 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
     const options: any = {
       context: {
         ...this.buildCustomerContext(order, smsSettings),
-        refreshCustomerInfo: order.workflowStatus === 'Pending'
+        refreshCustomerInfo: !this.historyMode && order.workflowStatus === 'Pending'
           ? () => this.ordersService.getOrderCustomer(order.number, true).pipe(
               map(({ data }) => data.customer
                 ? this.buildCustomerContext({ ...order, customer: data.customer }, smsSettings)
@@ -1154,7 +1158,11 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
     };
 
     this.modalService.showModal(EzeeEditOrderComponent, options).then((result) => {
-      if (result && !this.historyMode) {
+      if (result && this.historyMode) {
+        this.reloadOrders();
+        return;
+      }
+      if (result) {
         this.reloadOrders((success) => {
           const refreshedOrder = this.allOrders.find((item) => item.number === order.number);
           const refreshedTotal = Number(refreshedOrder?.pricing?.total);

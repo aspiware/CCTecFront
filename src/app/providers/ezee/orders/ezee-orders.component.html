@@ -119,7 +119,7 @@
           <GridLayout rows="auto" columns="*">
             <StackLayout row="0" col="0" horizontalAlignment="right" orientation="horizontal"
               style="padding: 0" backgroundColor="">
-              <MenuButton *ngIf="order.workflowStatus === 'Completed'" class="fas job-action-button"
+              <MenuButton *ngIf="historyMode || order.workflowStatus === 'Completed'" class="fas job-action-button"
                 [class.job-action-tapped]="isActionTapped(order, 'edit')"
                 style="font-size: 14px; height: 70px; width: 100px; margin-right: 6" text="&#xf044;"
                 (tap)="markActionTap(order, 'edit'); showEditOrder(order)">
