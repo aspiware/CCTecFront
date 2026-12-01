@@ -69,10 +69,23 @@
       <StackLayout class="week-section">
         <Label text="Current Week Average" class="section-title"></Label>
 
-        <StackLayout class="card">
+        <StackLayout class="card week-overview">
+          <GridLayout columns="*,*" class="week-metrics">
+            <StackLayout col="0" class="week-metric week-metric-first">
+              <Label text="Daily Average" class="week-metric-label" textWrap="true"></Label>
+              <Label [text]="weekAverage.dailyAverage | currency" class="week-metric-value"></Label>
+            </StackLayout>
+            <StackLayout col="1" class="week-metric">
+              <Label text="Today’s Avg/hr" class="week-metric-label" textWrap="true"></Label>
+              <Label [text]="weekAverage.todayHourlyAverage | currency" class="week-metric-value"></Label>
+              <Label text="8 am – 6:30 pm" class="week-metric-label" textWrap="true"></Label>
+            </StackLayout>
+          </GridLayout>
+          <Label text="Daily earnings" class="week-chart-heading"></Label>
+          <Label *ngIf="!weekAverage.totalsPerDay?.length" text="No daily earnings to display." class="week-metric-label"></Label>
           <StackLayout *ngIf="weekAverage.totalsPerDay?.length && weekChartScale as scale" class="week-chart">
             <GridLayout *ngFor="let totalPerDay of weekAverage.totalsPerDay"
-              columns="42,*,auto" class="week-chart-row"
+              columns="42,*,92" class="week-chart-row"
               [accessibilityLabel]="(totalPerDay.date | date: 'EEEE') + ', ' + (totalPerDay.total | currency)">
               <Label col="0" [text]="totalPerDay.date | date: 'EEE'" class="week-chart-day" verticalAlignment="center"></Label>
               <GridLayout col="1" class="week-chart-track" verticalAlignment="center">
@@ -83,15 +96,6 @@
             </GridLayout>
           </StackLayout>
 
-          <GridLayout columns="*, auto" class="line-row">
-            <Label col="0" text="Daily Average" class="bold"></Label>
-            <Label col="1" [text]="weekAverage.dailyAverage | currency" class="bold" textAlignment="right"></Label>
-          </GridLayout>
-
-          <GridLayout columns="*, auto" class="line-row">
-            <Label col="0" text="Today's Avg/hr (8am - 6:30pm)" class="bold"></Label>
-            <Label col="1" [text]="weekAverage.todayHourlyAverage | currency" class="bold" textAlignment="right"></Label>
-          </GridLayout>
         </StackLayout>
       </StackLayout>
     </StackLayout>

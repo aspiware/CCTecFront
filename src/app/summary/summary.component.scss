@@ -75,13 +75,21 @@
 .container.theme-dark .line-row {
   border-top-color: rgba(128, 128, 128, 0.24);
 }
-.week-chart { margin-bottom: 10; }
-.week-chart-row { min-height: 30; }
+.week-overview { padding: 16; }
+.week-metrics { margin-bottom: 18; }
+.week-metric { padding: 11; border-radius: 12; background-color: #edf4fd; }
+.week-metric-first { margin-right: 8; }
+.week-metric-label { font-size: 12; color: #42536a; }
+.week-metric-value { font-size: 20; font-weight: 700; margin: 3 0; }
+.week-chart-heading { font-size: 16; font-weight: 700; margin-bottom: 7; }
+.week-chart-row { min-height: 35; }
 .week-chart-day { font-size: 13; font-weight: 600; }
-.week-chart-track { height: 10; border-radius: 5; background-color: #e7edf5; margin-right: 10; }
-.week-chart-bar { height: 10; border-radius: 5; background-color: #1769c4; }
+.week-chart-track { height: 12; border-radius: 6; background-color: #e7edf5; margin-right: 8; }
+.week-chart-bar { height: 12; border-radius: 6; background-color: #1769c4; }
 .week-chart-bar.week-chart-negative { background-color: #be463c; }
 .week-chart-value { font-size: 13; font-weight: 600; text-align: right; min-width: 76; }
 .container.theme-dark .week-chart-track { background-color: #303744; }
+.container.theme-dark .week-metric { background-color: #23344a; }
+.container.theme-dark .week-metric-label { color: #c1d1e6; }
 .container.theme-dark .week-chart-bar { background-color: #65aaff; }
 .container.theme-dark .week-chart-bar.week-chart-negative { background-color: #ff8279; }
