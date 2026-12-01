@@ -1,4 +1,5 @@
 import { ChangeDetectorRef, Component, ElementRef, NO_ERRORS_SCHEMA, OnDestroy, ViewChild, ViewRef } from '@angular/core';
+import { TitleCasePipe } from '@angular/common';
 import { ModalDialogParams, NativeScriptCommonModule } from '@nativescript/angular';
 import { Application, Device, EventData, File, GestureEventData, ImageSource, ScrollView, TextView, View, knownFolders, path } from '@nativescript/core';
 import { getFileAccess } from '@nativescript/core/file-system';
@@ -15,7 +16,7 @@ interface ReportPhoto {
 
 @Component({
   standalone: true,
-  imports: [NativeScriptCommonModule],
+  imports: [NativeScriptCommonModule, TitleCasePipe],
   schemas: [NO_ERRORS_SCHEMA],
   template: `
     <ModalStack dismissEnabled="false">
@@ -23,7 +24,8 @@ interface ReportPhoto {
         <GridLayout columns="auto,*,auto" class="header">
           <Button *ngIf="view === 'new'" text="&#xf00d;" class="fas close-button" accessibilityLabel="Close Report Bug"
             verticalAlignment="center" [isEnabled]="!busy" (tap)="back()"></Button>
-          <Button *ngIf="view !== 'new'" text="Back" [isEnabled]="!busy" (tap)="back()"></Button>
+          <Button *ngIf="view !== 'new'" text="&#xf053;" class="fas close-button"
+            accessibilityLabel="Back" [isEnabled]="!busy" (tap)="back()"></Button>
           <Label col="1" [text]="view === 'new' ? 'Report Bug' : view === 'history' ? 'My Reports' : report?.reference"
             class="title" verticalAlignment="center" textAlignment="center"></Label>
           <Button col="2" *ngIf="view === 'new'" text="My Reports" class="secondary-button history-button"
@@ -65,10 +67,24 @@ interface ReportPhoto {
               </GridLayout>
             </StackLayout>
             <StackLayout *ngIf="view === 'history'">
-              <Label *ngIf="!busy && !error && !reports.length" text="No reports yet."></Label>
-              <Button *ngFor="let item of reports" [text]="item.reference + ' · ' + item.status"
-                [isEnabled]="!busy" (tap)="detail(item)"></Button>
-              <Button *ngIf="more" text="Load more" [isEnabled]="!busy" (tap)="loadPage()"></Button>
+              <StackLayout *ngIf="!busy && !error && !reports.length" class="report-card empty-reports">
+                <Label text="&#xf46d;" class="fas report-icon" textAlignment="center"></Label>
+                <Label text="No reports yet." class="title" textAlignment="center" marginTop="10"></Label>
+              </StackLayout>
+              <GridLayout *ngFor="let item of reports" columns="auto,*,auto" class="report-card"
+                accessibilityRole="button" [accessibilityLabel]="item.reference + ', ' + item.status"
+                [isEnabled]="!busy" (tap)="detail(item)">
+                <Label text="&#xf46d;" class="fas report-icon" verticalAlignment="top"></Label>
+                <StackLayout col="1" marginLeft="12" marginRight="8">
+                  <Label [text]="item.reference" class="report-reference"></Label>
+                  <Label *ngIf="item.description" [text]="item.description" class="report-excerpt"
+                    textWrap="false" textOverflow="ellipsis"></Label>
+                  <Label [text]="item.status | titlecase" class="report-status" horizontalAlignment="left"></Label>
+                </StackLayout>
+                <Label col="2" text="&#xf054;" class="fas report-chevron" verticalAlignment="center"></Label>
+              </GridLayout>
+              <Button *ngIf="more && (reports.length || error)" [text]="error ? 'Retry' : 'Load more'"
+                class="secondary-button" [isEnabled]="!busy" (tap)="loadPage()"></Button>
             </StackLayout>
             <StackLayout *ngIf="view === 'detail' && report">
               <Label [text]="report.status" class="notice"></Label>
@@ -111,6 +127,16 @@ interface ReportPhoto {
     .title { font-size: 18; font-weight: bold; }
     .field { background-color: #ffffff; color: #1c1c1e; border-radius: 12; padding: 10; margin: 8 0; }
     .notice { margin: 8 0; }
+    .report-card { background-color: #ffffff; border-color: #dedee8; border-width: 1; border-radius: 16; padding: 14; margin-bottom: 10; }
+    .empty-reports { padding: 24; }
+    .report-icon { color: #285a96; background-color: #e5efff; border-radius: 10; padding: 9; font-size: 16; }
+    .report-reference { font-size: 17; font-weight: bold; }
+    .report-excerpt { color: #555563; font-size: 14; margin-top: 4; }
+    .report-status { color: #17477f; background-color: #e5efff; border-radius: 8; padding: 3 8; margin-top: 8; font-size: 12; }
+    .report-chevron { color: #636366; font-size: 12; }
+    .dark .report-card { background-color: #1c1c1e; border-color: #38383a; }
+    .dark .report-excerpt, .dark .report-chevron { color: #aeaeb2; }
+    .dark .report-icon, .dark .report-status { color: #dceaff; background-color: #223854; }
     .success-banner {
       margin: 0 16 8; padding: 4 8 4 12; border-radius: 12;
       background-color: #dbf4e5; color: #14532d; font-weight: bold;
