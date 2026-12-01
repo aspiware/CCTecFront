@@ -3,6 +3,7 @@ import { ActivatedRoute } from '@angular/router';
 import { NativeScriptCommonModule, RouterExtensions } from '@nativescript/angular';
 import { alert, Application } from '@nativescript/core';
 import { firstValueFrom } from 'rxjs';
+import { MenuButtonAction } from '../../../shared/components/menu-button/common';
 import { EzeeSmsSettingsService, EzeeSmsType, readEzeeSms } from './ezee-sms-templates';
 
 @Component({
@@ -10,7 +11,15 @@ import { EzeeSmsSettingsService, EzeeSmsType, readEzeeSms } from './ezee-sms-tem
   imports: [NativeScriptCommonModule],
   schemas: [NO_ERRORS_SCHEMA],
   template: `
-    <ActionBar class="action-bar" [title]="title"></ActionBar>
+    <ActionBar class="action-bar" [title]="title">
+      <ActionItem ios.position="right" [visibility]="loaded && !busy ? 'visible' : 'collapse'">
+        <StackLayout>
+          <MenuButton style="height: 48; width: 35; padding: 0; margin: 0;" [useSFIcon]="true"
+            [sfIconName]="'ellipsis.circle'" [isRightSide]="true" [options]="saveMenu"
+            accessibilityLabel="SMS settings actions" (selected)="save()"></MenuButton>
+        </StackLayout>
+      </ActionItem>
+    </ActionBar>
     <ScrollView [class]="isDarkTheme ? 'sms-editor sms-dark' : 'sms-editor'">
       <StackLayout padding="16">
         <ActivityIndicator *ngIf="busy" [busy]="true" width="28" height="28"></ActivityIndicator>
@@ -28,7 +37,6 @@ import { EzeeSmsSettingsService, EzeeSmsType, readEzeeSms } from './ezee-sms-tem
               [isEnabled]="!busy" [text]="templates.spanish" (textChange)="templates.spanish = $event.value"></TextView>
           </StackLayout>
           <Label [text]="hint" class="sms-hint" textWrap="true"></Label>
-          <Button text="Save" class="sms-save" [isEnabled]="!busy" (tap)="save()"></Button>
         </StackLayout>
       </StackLayout>
     </ScrollView>
@@ -40,10 +48,9 @@ import { EzeeSmsSettingsService, EzeeSmsType, readEzeeSms } from './ezee-sms-tem
     .sms-input {
       background-color: #f6f6fa; color: #1c1c1e; placeholder-color: #636366;
       border-width: 1; border-color: #c7c7cc; border-radius: 10;
-      padding: 12; margin: 0; height: 150; font-size: 16;
+      padding: 12; margin: 0; height: 182; font-size: 16;
     }
     .sms-hint { color: #51515a; font-size: 13; margin: 0 4 16; }
-    .sms-save { background-color: #005bbb; color: #ffffff; border-radius: 12; min-height: 48; font-weight: bold; }
     .sms-dark { background-color: #111113; }
     .sms-dark .sms-card { background-color: #1c1c1e; }
     .sms-dark .sms-label { color: #ffffff; }
@@ -52,6 +59,17 @@ import { EzeeSmsSettingsService, EzeeSmsType, readEzeeSms } from './ezee-sms-tem
   `],
 })
 export class EzeeSmsEditorComponent {
+  public readonly saveMenu: MenuButtonAction[] = [{
+    name: 'Save',
+    icon: 'checkmark.circle',
+    destructive: true,
+    confirm: {
+      title: 'Are you sure you want to save changes?',
+      confirmText: 'Yes',
+      cancelText: 'Cancel',
+      presentation: 'anchor',
+    },
+  }];
   public readonly isDarkTheme = Application.systemAppearance() === 'dark';
   private readonly type: EzeeSmsType;
   public readonly title: string;
