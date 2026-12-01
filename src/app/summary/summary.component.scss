@@ -18,12 +18,11 @@
   color: #1f1f25;
 }
 
-.payment-date {
-  margin-top: -6;
-  margin-bottom: 8;
-  font-size: 13;
-  opacity: 0.72;
-}
+.payment-hero { border-radius: 16; padding: 16; background-color: #163a63; margin-bottom: 8; }
+.payment-caption { color: #d6e6fc; font-size: 13; font-weight: 600; }
+.payment-icon { color: #d6e6fc; background-color: #28517e; border-radius: 9; padding: 8; font-size: 16; }
+.payment-total { color: #ffffff; font-size: 34; font-weight: 700; margin: 4 0 8; }
+.payment-date { color: #ffffff; font-size: 13; margin-top: 10; }
 
 .card {
   padding: 14;
@@ -31,6 +30,9 @@
   background-color: #ffffff;
   color: #1f1f25;
 }
+
+.payment-breakdown { padding: 16; border-radius: 16; }
+.container.theme-dark .payment-hero { background-color: #18314d; }
 
 .line {
   margin-top: 10;

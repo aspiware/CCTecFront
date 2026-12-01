@@ -37,15 +37,21 @@
   <ScrollView row="0">
     <StackLayout class="content">
       <StackLayout>
-        <Label
-          [text]="'Next Payment (' + (summaryAmount.startDate | date) + ' - ' + (summaryAmount.endDate | date) + ')'"
-          class="section-title"></Label>
-        <Label
-          *ngIf="summaryAmount.paymentDate"
-          [text]="'Payment date: ' + (summaryAmount.paymentDate | date: 'EEEE, MMM d, y')"
-          class="payment-date"></Label>
+        <Label text="Next Payment" class="section-title"></Label>
+        <StackLayout class="payment-hero">
+          <GridLayout columns="*,auto">
+            <Label text="Net Amount" class="payment-caption" verticalAlignment="center"></Label>
+            <Label col="1" text="&#xf555;" class="fas payment-icon" accessibilityHidden="true"></Label>
+          </GridLayout>
+          <Label [text]="summaryAmount.net | currency" class="payment-total" textWrap="true"></Label>
+          <Label [text]="(summaryAmount.startDate | date: 'MMM d') + ' – ' + (summaryAmount.endDate | date: 'MMM d, y')"
+            class="payment-caption" textWrap="true"></Label>
+          <Label *ngIf="summaryAmount.paymentDate"
+            [text]="'Payment date · ' + (summaryAmount.paymentDate | date: 'EEEE, MMM d, y')"
+            class="payment-date" textWrap="true"></Label>
+        </StackLayout>
 
-        <GridLayout rows="auto, auto, auto, auto, auto, auto" columns="*, auto" class="card">
+        <GridLayout rows="auto, auto, auto, auto, auto" columns="*, auto" class="card payment-breakdown">
           <Label row="0" col="0" text="Gross Amount"></Label>
           <Label row="0" col="1" [text]="summaryAmount.gross | currency" textAlignment="right"></Label>
 
@@ -61,8 +67,6 @@
           <Label row="4" col="0" text="Tool Rental Amount" class="line"></Label>
           <Label row="4" col="1" [text]="formatMinus(summaryAmount.toolRentalAmount) | currency" class="line" textAlignment="right"></Label>
 
-          <Label row="5" col="0" text="Net Amount" class="bold line"></Label>
-          <Label row="5" col="1" [text]="summaryAmount.net | currency" class="bold line" textAlignment="right"></Label>
         </GridLayout>
       </StackLayout>
 
