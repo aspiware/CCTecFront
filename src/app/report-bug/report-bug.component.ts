@@ -87,10 +87,24 @@ interface ReportPhoto {
                 class="secondary-button" [isEnabled]="!busy" (tap)="loadPage()"></Button>
             </StackLayout>
             <StackLayout *ngIf="view === 'detail' && report">
-              <Label [text]="report.status" class="notice"></Label>
-              <Label [text]="report.description" textWrap="true"></Label>
-              <Button *ngFor="let file of report.attachments; let i = index"
-                [text]="file.name || file.filename || 'Photo ' + (i + 1)" [isEnabled]="!busy" (tap)="openAttachment(file.id)"></Button>
+              <StackLayout class="report-card">
+                <Label [text]="report.status | titlecase" class="report-status detail-status" horizontalAlignment="left"></Label>
+                <Label text="Description" class="report-reference"></Label>
+                <Label [text]="report.description" class="report-excerpt" textWrap="true"></Label>
+              </StackLayout>
+              <Label *ngIf="report.attachments?.length" text="Attachments" class="report-reference attachment-heading"></Label>
+              <GridLayout *ngFor="let file of report.attachments; let i = index" columns="72,*,auto" class="report-card"
+                accessibilityRole="button" [accessibilityLabel]="'Open photo ' + (i + 1)" [isEnabled]="!busy" (tap)="openAttachment(file.id)">
+                <GridLayout class="attachment-thumbnail">
+                  <Image *ngIf="attachmentPreviews[file.id] as image" [imageSource]="image" stretch="aspectFill"></Image>
+                  <ActivityIndicator *ngIf="attachmentPreviews[file.id] === undefined" [busy]="true" width="20" height="20"></ActivityIndicator>
+                  <Label *ngIf="attachmentPreviews[file.id] === null" text="&#xf03e;" class="fas"
+                    horizontalAlignment="center" verticalAlignment="center"></Label>
+                </GridLayout>
+                <Label col="1" [text]="file.name || file.filename || 'Photo ' + (i + 1)" class="report-excerpt"
+                  marginLeft="12" marginRight="8" verticalAlignment="center" textOverflow="ellipsis"></Label>
+                <Label col="2" text="&#xf054;" class="fas report-chevron" verticalAlignment="center"></Label>
+              </GridLayout>
             </StackLayout>
           </StackLayout>
         </ScrollView>
@@ -134,6 +148,10 @@ interface ReportPhoto {
     .report-excerpt { color: #555563; font-size: 14; margin-top: 4; }
     .report-status { color: #17477f; background-color: #e5efff; border-radius: 8; padding: 3 8; margin-top: 8; font-size: 12; }
     .report-chevron { color: #636366; font-size: 12; }
+    .detail-status { margin: 0 0 12; }
+    .attachment-heading { margin: 8 0 10; }
+    .attachment-thumbnail { width: 72; height: 64; border-radius: 9; background-color: #e5efff; color: #285a96; }
+    .dark .attachment-thumbnail { background-color: #223854; color: #dceaff; }
     .dark .report-card { background-color: #1c1c1e; border-color: #38383a; }
     .dark .report-excerpt, .dark .report-chevron { color: #aeaeb2; }
     .dark .report-icon, .dark .report-status { color: #dceaff; background-color: #223854; }
@@ -265,14 +283,41 @@ export class ReportBugComponent implements OnDestroy {
 
   detail(item: BugReport): Promise<void> {
     return this.run(async () => {
-      this.report = await this.api.detail(item.id);
+      const report = await this.api.detail(item.id);
+      this.report = report;
+      this.attachmentPreviews = {};
       this.view = 'detail';
+      void this.loadAttachmentPreviews(report);
     });
   }
 
+  attachmentPreviews: Record<string, ImageSource | null | undefined> = {};
+
+  private async loadAttachmentPreviews(report: BugReport): Promise<void> {
+    for (const file of report.attachments ?? []) {
+      let image: ImageSource | null;
+      try {
+        image = await this.api.attachment(report.id, file.id);
+      } catch {
+        image = null;
+      }
+      if (this.report !== report || this.view !== 'detail' || (this.cdr as ViewRef).destroyed) return;
+      this.attachmentPreviews[file.id] = image;
+      this.cdr.detectChanges();
+    }
+  }
+
   openAttachment(id: string): Promise<void> {
+    const image = this.attachmentPreviews[id];
+    if (image) {
+      this.preview = image;
+      return Promise.resolve();
+    }
     return this.run(async () => {
-      if (this.report) this.preview = await this.api.attachment(this.report.id, id);
+      if (this.report) {
+        this.preview = await this.api.attachment(this.report.id, id);
+        this.attachmentPreviews[id] = this.preview;
+      }
     });
   }
 
