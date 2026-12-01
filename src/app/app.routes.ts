@@ -29,6 +29,7 @@ import { EzeeJobsComponent } from './providers/ezee/jobs/ezee-jobs.component';
 import { EzeeExpensesComponent } from './providers/ezee/expenses/ezee-expenses.component';
 import { EzeePayrollComponent } from './providers/ezee/settings/ezee-payroll.component';
 import { EzeePayRateComponent } from './providers/ezee/settings/ezee-pay-rate.component';
+import { EzeeSmsEditorComponent } from './providers/ezee/settings/ezee-sms-editor.component';
 import { ezeeProviderGuard, xfinityProviderGuard } from './shared/guards/provider-route.guard';
 
 export const routes: Routes = [
@@ -181,6 +182,18 @@ export const routes: Routes = [
         path: 'pay-rate',
         outlet: 'ezeeSettingsTab',
         component: EzeePayRateComponent,
+      },
+      {
+        path: 'sms-availability',
+        outlet: 'ezeeSettingsTab',
+        component: EzeeSmsEditorComponent,
+        data: { type: 'availability' },
+      },
+      {
+        path: 'sms-google-review',
+        outlet: 'ezeeSettingsTab',
+        component: EzeeSmsEditorComponent,
+        data: { type: 'google-review' },
       },
     ],
   },

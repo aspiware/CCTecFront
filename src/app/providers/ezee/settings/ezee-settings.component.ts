@@ -116,7 +116,11 @@ export class EzeeSettingsComponent extends SettingsComponent {
   }
 
   public override openSmsAvailability(): void {
-    this.showPendingFeature('SMS Availability');
+    this.ezeeRouter.navigate(['/ezee-tabs', { outlets: { ezeeSettingsTab: ['sms-availability'] } }]);
+  }
+
+  public openGoogleReviewSms(): void {
+    this.ezeeRouter.navigate(['/ezee-tabs', { outlets: { ezeeSettingsTab: ['sms-google-review'] } }]);
   }
 
   public override openXmUpdateToken(): void {

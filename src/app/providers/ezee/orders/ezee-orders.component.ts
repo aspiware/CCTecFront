@@ -2,7 +2,7 @@ import { ChangeDetectorRef, Component, Input, NO_ERRORS_SCHEMA, OnDestroy, OnIni
 import { ModalDialogService, NativeScriptCommonModule, RouterExtensions } from '@nativescript/angular';
 import { Application, ObservableArray, Page, Screen, SegmentedBarItem, Utils, alert } from '@nativescript/core';
 import { NativeScriptUIListViewModule } from 'nativescript-ui-listview/angular';
-import { finalize, map, Subscription } from 'rxjs';
+import { finalize, firstValueFrom, map, Subscription } from 'rxjs';
 import { EzeeOrdersService } from './ezee-orders.service';
 import { EzeeOrderListItem } from './ezee-order.model';
 import { MenuEvent } from '../../../shared/components/menu-button/common';
@@ -24,6 +24,7 @@ import { openEzeeFile, shareEzeeImage, shareEzeeOrderScreenshot } from '../ezee-
 import { EzeeTimestampCameraService } from './ezee-timestamp-camera.service';
 import { EzeeOrderPhotosComponent } from './ezee-order-photos.component';
 import { EzeeTruckEquipmentComponent } from './ezee-truck-equipment.component';
+import { EzeeSmsSettings, EzeeSmsSettingsService, GOOGLE_REVIEW_URL, renderEzeeSms } from '../settings/ezee-sms-templates';
 import { EzeeSearchBarComponent } from './ezee-search-bar.component';
 
 declare const CIFilter: any;
@@ -37,8 +38,6 @@ declare const CIFilter: any;
   styleUrl: '../../../today/today.component.scss',
 })
 export class EzeeOrdersComponent implements OnInit, OnDestroy {
-  private static readonly GOOGLE_REVIEW_URL =
-    'https://search.google.com/local/writereview?placeid=ChIJfWXOqmLLQIYR_y_HQflTGCA';
   @Input() public historyMode = false;
   public orders = new ObservableArray<EzeeOrderListItem>([]);
   public isLoading = false;
@@ -128,6 +127,7 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
 
   constructor(
     private ordersService: EzeeOrdersService,
+    private smsSettingsService: EzeeSmsSettingsService,
     private cdr: ChangeDetectorRef,
     private page: Page,
     private configService: ConfigService,
@@ -397,11 +397,11 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
 
   private showGoogleReviewQr(): void {
     if (!__IOS__) {
-      Utils.openUrl(EzeeOrdersComponent.GOOGLE_REVIEW_URL);
+      Utils.openUrl(GOOGLE_REVIEW_URL);
       return;
     }
 
-    const messageData = NSString.stringWithString(EzeeOrdersComponent.GOOGLE_REVIEW_URL)
+    const messageData = NSString.stringWithString(GOOGLE_REVIEW_URL)
       .dataUsingEncoding(NSUTF8StringEncoding);
     const filter = CIFilter.filterWithName('CIQRCodeGenerator');
     filter.setValueForKey(messageData, 'inputMessage');
@@ -994,7 +994,7 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
     }));
   }
 
-  private buildCustomerContext(order: EzeeOrderListItem) {
+  private buildCustomerContext(order: EzeeOrderListItem, smsSettings: EzeeSmsSettings) {
     const phones = order.customer?.phones || [];
     const emails = order.customer?.emails || [];
     const customerName = order.customer?.firstName || order.customer?.fullName || 'customer';
@@ -1005,14 +1005,8 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
       hideSurveyNumber: true,
       hideXfinityAppUsername: true,
       hideSurveyActions: true,
-      availabilitySmsText: {
-        english: `Hi ${customerName}, this is your Ezee Fiber technician. I have your appointment scheduled for today at ${appointmentTime}. Would it be okay if I came earlier, possibly now?`,
-        spanish: `Hola ${customerName}, soy tu técnico de Ezee Fiber. Tengo tu cita programada para hoy a las ${appointmentTime}. ¿Estaría bien si llego más temprano, posiblemente ahora?`,
-      },
-      googleReviewSmsText: {
-        english: `Hi ${customerName}, thank you for choosing Ezee Fiber! If you have a moment, we'd appreciate your feedback in a Google review: https://search.google.com/local/writereview?placeid=ChIJfWXOqmLLQIYR_y_HQflTGCA`,
-        spanish: `Hola ${customerName}, ¡gracias por elegir Ezee Fiber! Si tiene un momento, agradeceríamos sus comentarios en una reseña de Google: https://search.google.com/local/writereview?placeid=ChIJfWXOqmLLQIYR_y_HQflTGCA`,
-      },
+      availabilitySmsText: renderEzeeSms('availability', customerName, appointmentTime, smsSettings),
+      googleReviewSmsText: renderEzeeSms('google-review', customerName, appointmentTime, smsSettings),
       customer: {
         ...order.customer,
         homePhoneNumber: phones[0]?.value || null,
@@ -1025,16 +1019,22 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
     };
   }
 
-  private openCustomerInfo(order: EzeeOrderListItem): void {
+  private async openCustomerInfo(order: EzeeOrderListItem): Promise<void> {
+    const smsSettings = await firstValueFrom(this.smsSettingsService.load())
+      .then(({ data }) => data ?? {})
+      .catch(() => ({}));
+    if (this.subscriptions.closed) {
+      return;
+    }
     const modalWidth = Math.min(380, Math.max(300, Screen.mainScreen.widthDIPs - 32));
     const modalHeight = Math.min(620, Math.max(420, Screen.mainScreen.heightDIPs - 120));
     const options: any = {
       context: {
-        ...this.buildCustomerContext(order),
+        ...this.buildCustomerContext(order, smsSettings),
         refreshCustomerInfo: order.workflowStatus === 'Pending'
           ? () => this.ordersService.getOrderCustomer(order.number, true).pipe(
               map(({ data }) => data.customer
-                ? this.buildCustomerContext({ ...order, customer: data.customer })
+                ? this.buildCustomerContext({ ...order, customer: data.customer }, smsSettings)
                 : null)
             )
           : undefined,
