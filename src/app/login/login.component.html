@@ -11,6 +11,8 @@
       <Label text="Provider" class="field-label"></Label>
       <SegmentedBar
         [items]="providerItems"
+        [color]="isDarkTheme ? '#ffffff' : '#1c1c1e'"
+        [selectedTextColor]="isDarkTheme ? '#ffffff' : '#1c1c1e'"
         [selectedIndex]="selectedProviderIndex"
         (selectedIndexChange)="onProviderChanged($event)">
       </SegmentedBar>

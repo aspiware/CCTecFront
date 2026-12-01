@@ -8,7 +8,6 @@ import { PhonePipe } from '../shared/pipes/phone.pipe';
 import { SettingsService } from '../settings/settings.service';
 import { UsersService } from '../shared/services/users.service';
 import { ConfigService } from '../shared/services/config.service';
-import { TodayService } from '../today/today.service';
 import { finalize, Observable, Subscription } from 'rxjs';
 
 @Component({
@@ -26,7 +25,6 @@ export class CustomerInfoComponent implements OnInit, OnDestroy {
   private isCopyMenuOpen = false;
   private lastCopyMenuTs = 0;
   private messageComposeDelegate: any;
-  public isSharingMobileLink = false;
   public isRefreshingCustomer = false;
   private readonly refreshCustomerInfo?: () => Observable<object | null>;
   private readonly subscriptions = new Subscription();
@@ -37,7 +35,6 @@ export class CustomerInfoComponent implements OnInit, OnDestroy {
         { name: 'Availability SMS', icon: 'message.badge' },
         { name: 'Google Review SMS', icon: 'star.bubble' },
         { name: 'Survey SMS', icon: 'ellipsis.message' },
-        { name: 'Share Mobile Link', icon: 'link' },
       ],
     };
 
@@ -46,7 +43,6 @@ export class CustomerInfoComponent implements OnInit, OnDestroy {
     private settingsService: SettingsService,
     private usersService: UsersService,
     private configService: ConfigService,
-    private todayService: TodayService,
     private cdr: ChangeDetectorRef
   ) {
     this.job = this.modalParams.context;
@@ -110,9 +106,6 @@ export class CustomerInfoComponent implements OnInit, OnDestroy {
           return;
         }
         this.showSurveyLanguageMenu((event as any)?.object?.ios as UIView | undefined, surveyRecipients);
-        break;
-      case 'Share Mobile Link':
-        this.shareMobileLink();
         break;
       default:
         break;
@@ -645,84 +638,5 @@ export class CustomerInfoComponent implements OnInit, OnDestroy {
       unique.add(digits);
     }
     return Array.from(unique);
-  }
-
-  private getCustomerEmailList(): string[] {
-    const email = String(this.job?.customer?.email || '').trim().toLowerCase();
-    return email ? [email] : [];
-  }
-
-  private shareMobileLink(): void {
-    if (this.isSharingMobileLink) {
-      return;
-    }
-
-    const accountNumber = String(this.job?.accountNumber || '').trim();
-    const workOrderNumber = String(this.job?.workOrderNumber || '').trim();
-    const emails = this.getCustomerEmailList();
-    const phoneNumbers = this.getUniqueCustomerPhoneDigits();
-
-    if (!this.userId || !accountNumber || !workOrderNumber) {
-      Dialogs.alert({
-        title: 'Share Mobile Link',
-        message: 'Missing data to share the mobile link.',
-        okButtonText: 'OK',
-      });
-      return;
-    }
-
-    if (!emails.length && !phoneNumbers.length) {
-      Dialogs.alert({
-        title: 'Share Mobile Link',
-        message: 'No email or phone number is available for this customer.',
-        okButtonText: 'OK',
-      });
-      return;
-    }
-
-    this.isSharingMobileLink = true;
-
-    this.todayService.shareMobileLink(this.userId, accountNumber, workOrderNumber, emails, phoneNumbers).subscribe({
-      next: () => {
-        this.markMobileLinkSent();
-        Dialogs.alert({
-          title: 'Share Mobile Link',
-          message: 'Mobile link shared successfully.',
-          okButtonText: 'OK',
-        });
-      },
-      error: (error) => {
-        this.finishSharingMobileLink();
-        const errorPayload = error?.error || {};
-        if (errorPayload?.errorType === 'info' && errorPayload?.displayAlert) {
-          this.markMobileLinkSent();
-        }
-        Dialogs.alert({
-          title: 'Share Mobile Link',
-          message: String(errorPayload?.message || error?.message || 'Failed to share mobile link.'),
-          okButtonText: 'OK',
-        });
-      },
-      complete: () => {
-        this.finishSharingMobileLink();
-      },
-    });
-  }
-
-  private finishSharingMobileLink(): void {
-    setTimeout(() => {
-      this.isSharingMobileLink = false;
-      this.cdr.detectChanges();
-    }, 0);
-  }
-
-  private markMobileLinkSent(): void {
-    const jobNumber = String(this.job?.number || '').trim();
-    if (!jobNumber) {
-      return;
-    }
-    this.configService.setMobileLinkSent(jobNumber);
-    this.configService.sendData({ type: 'mobileLinkSent', jobNumber });
-    this.job.mobile_link_sent = true;
   }
 }

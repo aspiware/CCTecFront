@@ -222,7 +222,7 @@ export class EzeeInstallNoteComponent implements OnInit, OnDestroy {
       `ONT Serial Number: ${this.fields.ontSerialNumber}`,
       `Eero Serial Number: ${this.fields.eeroSerialNumber}`,
       `Tech notes: ${this.fields.techNotes}`,
-      `Tech Name/ID: ${this.fields.techNameId}`,
+      `Tech: ${this.fields.techNameId}`,
       `Date: ${this.fields.date}`,
     ].join('\n');
   }
