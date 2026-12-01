@@ -140,6 +140,10 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
     private timestampCameraService: EzeeTimestampCameraService
   ) {}
 
+  public formatCardAddress(address?: string | null): string {
+    return address?.trimEnd().replace(/\b(\d{5})-\d{4}$/, '$1') || 'Address unavailable';
+  }
+
   public ngOnInit(): void {
     this.syncTheme();
     const statusLabels = this.historyMode
@@ -1093,11 +1097,11 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
   }
 
   public openMap(order: EzeeOrderListItem): void {
-    if (!order.address) {
+    if (!order.address?.trim()) {
       this.showUnavailable('No address is available for this order.');
       return;
     }
-    const address = encodeURIComponent(order.address);
+    const address = encodeURIComponent(this.formatCardAddress(order.address));
     Utils.openUrl(`https://www.google.com/maps/search/?api=1&query=${address}`);
   }
 
@@ -1281,10 +1285,11 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const textToCopy = String(value ?? '').trim();
-    if (!textToCopy) {
+    const text = String(value ?? '').trim();
+    if (!text) {
       return;
     }
+    const textToCopy = type === 'address' ? this.formatCardAddress(text) : text;
 
     if (!__IOS__) {
       Utils.copyToClipboard(textToCopy);
