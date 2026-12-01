@@ -4,7 +4,7 @@ import { ActivatedRoute } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { LoginService } from './login.service';
 import { setNumber, setString } from '@nativescript/core/application-settings';
-import { Application, Page, alert } from '@nativescript/core';
+import { Application, Color, EventData, Page, SegmentedBar, alert } from '@nativescript/core';
 import { UsersService } from '../shared/services/users.service';
 import { UserModel } from '../shared/models/user.model';
 import { ConfigService } from '../shared/services/config.service';
@@ -102,6 +102,24 @@ export class LoginComponent implements OnInit, OnDestroy {
 
   public get isXfinityProvider(): boolean {
     return this.loginForm.controls.provider.value === 'xfinity';
+  }
+
+  public onProviderFilterLoaded(event: EventData): void {
+    if (!__IOS__) {
+      return;
+    }
+    const filter = event.object as SegmentedBar;
+    setTimeout(() => {
+      const control = filter.ios as UISegmentedControl | undefined;
+      if (!filter.isLoaded || !control) {
+        return;
+      }
+      const state = UIControlState.Selected;
+      const attributes = control.titleTextAttributesForState(state)?.mutableCopy() ?? NSMutableDictionary.new();
+      const dark = Application.systemAppearance() === 'dark';
+      attributes.setValueForKey(new Color(dark ? '#ffffff' : '#1c1c1e').ios, NSForegroundColorAttributeName);
+      control.setTitleTextAttributesForState(attributes, state);
+    }, 0);
   }
 
   public onProviderChanged(event: any): void {

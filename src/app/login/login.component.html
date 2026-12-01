@@ -14,6 +14,7 @@
         [color]="isDarkTheme ? '#ffffff' : '#1c1c1e'"
         [selectedTextColor]="isDarkTheme ? '#ffffff' : '#1c1c1e'"
         [selectedIndex]="selectedProviderIndex"
+        (loaded)="onProviderFilterLoaded($event)"
         (selectedIndexChange)="onProviderChanged($event)">
       </SegmentedBar>
     </StackLayout>

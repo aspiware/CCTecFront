@@ -1,6 +1,6 @@
 import { ChangeDetectorRef, Component, Input, NO_ERRORS_SCHEMA, OnDestroy, OnInit, ViewContainerRef } from '@angular/core';
 import { ModalDialogService, NativeScriptCommonModule, RouterExtensions } from '@nativescript/angular';
-import { Application, ObservableArray, Page, Screen, SegmentedBarItem, Utils, alert } from '@nativescript/core';
+import { Application, Color, EventData, ObservableArray, Page, Screen, SegmentedBar, SegmentedBarItem, Utils, alert } from '@nativescript/core';
 import { NativeScriptUIListViewModule } from 'nativescript-ui-listview/angular';
 import { finalize, firstValueFrom, map, Subscription } from 'rxjs';
 import { EzeeOrdersService } from './ezee-orders.service';
@@ -847,6 +847,24 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
       this.datePickersReady = true;
     }, 0);
     this.cdr.detectChanges();
+  }
+
+  public onStatusFilterLoaded(event: EventData): void {
+    if (!__IOS__) {
+      return;
+    }
+    const filter = event.object as SegmentedBar;
+    setTimeout(() => {
+      const control = filter.ios as UISegmentedControl | undefined;
+      if (!filter.isLoaded || !control) {
+        return;
+      }
+      const state = UIControlState.Selected;
+      const attributes = control.titleTextAttributesForState(state)?.mutableCopy() ?? NSMutableDictionary.new();
+      const dark = Application.systemAppearance() === 'dark';
+      attributes.setValueForKey(new Color(dark ? '#ffffff' : '#1c1c1e').ios, NSForegroundColorAttributeName);
+      control.setTitleTextAttributesForState(attributes, state);
+    }, 0);
   }
 
   public onStartDateChange(event: any): void {
