@@ -1,10 +1,11 @@
-import { ChangeDetectorRef, Component, NO_ERRORS_SCHEMA, OnDestroy, OnInit } from '@angular/core';
-import { ModalDialogParams, NativeScriptCommonModule } from '@nativescript/angular';
-import { Application, alert } from '@nativescript/core';
+import { ChangeDetectorRef, Component, NO_ERRORS_SCHEMA, OnDestroy, OnInit, ViewContainerRef } from '@angular/core';
+import { ModalDialogParams, ModalDialogService, NativeScriptCommonModule } from '@nativescript/angular';
+import { Application, Utils, alert } from '@nativescript/core';
 import { finalize, Subscription } from 'rxjs';
 import { EzeeTruckEquipmentDetail, EzeeTruckEquipmentGroup, EzeeTruckEquipmentUnit } from './ezee-order.model';
 import { EzeeOrdersService } from './ezee-orders.service';
 import { EzeeSearchBarComponent } from './ezee-search-bar.component';
+import { EzeeEquipmentScannerComponent } from './ezee-equipment-scanner.component';
 
 interface EquipmentSubgroup {
   name: string;
@@ -19,10 +20,10 @@ interface EquipmentSubgroup {
   template: `
     <ModalStack dismissEnabled="true" [class]="isDarkTheme ? 'photos-modal' : 'photos-modal photos-light'">
     <GridLayout #inventoryContent rows="auto,*" [class]="isDarkTheme ? 'photos-page' : 'photos-page photos-light'">
-      <GridLayout row="0" columns="auto,*" class="photos-header">
-        <Button col="0" text="&#xf00d;" class="fas close-button" accessibilityLabel="Close Truck Equipment"
+      <GridLayout row="0" columns="*,auto" class="photos-header">
+        <Label text="Truck Equipment" class="photos-title" marginRight="12" verticalAlignment="center"></Label>
+        <Button col="1" text="&#xf00d;" class="fas close-button" accessibilityLabel="Close Truck Equipment"
           verticalAlignment="center" (tap)="close()"></Button>
-        <Label col="1" text="Truck Equipment" class="photos-title" marginLeft="10" textAlignment="right" verticalAlignment="center"></Label>
       </GridLayout>
       <GridLayout row="1" class="inventory">
         <ActivityIndicator *ngIf="isLoading" [busy]="true" width="24" height="24"></ActivityIndicator>
@@ -38,10 +39,12 @@ interface EquipmentSubgroup {
               <Label col="1" rowSpan="2" text="&#xf0d1;" class="fas inventory-truck" verticalAlignment="middle"></Label>
             </GridLayout>
             <Label *ngIf="!equipment.length" text="No equipment in this truck." class="inventory-empty" textWrap="true"></Label>
-            <StackLayout *ngIf="equipment.length" class="inventory-search">
-              <app-ezee-search-bar hint="Search equipment" [dismissOnTapIn]="inventoryContent"
+            <GridLayout *ngIf="equipment.length" columns="*,auto" class="inventory-search">
+              <app-ezee-search-bar hint="Search equipment" [query]="searchQuery" [dismissOnTapIn]="inventoryContent"
                 (queryChange)="filterEquipment($event)"></app-ezee-search-bar>
-            </StackLayout>
+              <Button col="1" text="&#xf02a;" class="fas close-button" accessibilityLabel="Scan equipment barcode"
+                verticalAlignment="center" (tap)="scanEquipment()"></Button>
+            </GridLayout>
             <Label *ngIf="searchQuery && !visibleEquipment.length" text="No matching equipment."
               class="inventory-empty" textWrap="true"></Label>
             <Label *ngIf="visibleEquipment.length" [text]="searchQuery ? 'Search Results' : 'Equipment'"
@@ -150,10 +153,34 @@ export class EzeeTruckEquipmentComponent implements OnInit, OnDestroy {
     private readonly modalParams: ModalDialogParams,
     private readonly ordersService: EzeeOrdersService,
     private readonly cdr: ChangeDetectorRef,
+    private readonly modalService: ModalDialogService,
+    private readonly vcRef: ViewContainerRef,
   ) {}
 
   public ngOnInit(): void {
     this.load();
+  }
+
+  public async scanEquipment(): Promise<void> {
+    Utils.dismissKeyboard();
+    try {
+      const result = await this.modalService.showModal(EzeeEquipmentScannerComponent, {
+        context: { fieldLabel: 'equipment serial number' },
+        viewContainerRef: this.vcRef,
+        fullscreen: true,
+        stretched: true,
+        animated: true,
+        ios: { presentationStyle: UIModalPresentationStyle.FullScreen },
+      });
+      if (typeof result === 'string' && result.trim() && !this.subscriptions.closed) {
+        this.filterEquipment(result.trim());
+        this.cdr.detectChanges();
+      }
+    } catch {
+      if (!this.subscriptions.closed) {
+        await alert('Unable to open the equipment scanner.');
+      }
+    }
   }
 
   public ngOnDestroy(): void {

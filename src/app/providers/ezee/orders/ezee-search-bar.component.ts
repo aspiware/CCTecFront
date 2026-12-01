@@ -8,7 +8,7 @@ import { EventData, GestureEventData, GestureEvents, GesturesObserver, GestureTy
   imports: [NativeScriptCommonModule],
   schemas: [NO_ERRORS_SCHEMA],
   template: `
-    <SearchBar [hint]="hint" backgroundColor="transparent"
+    <SearchBar [hint]="hint" [text]="query" backgroundColor="transparent"
       (loaded)="initialize($event.object)"
       (unloaded)="ngOnDestroy()"
       (textChange)="queryChange.emit($event.value)"
@@ -18,6 +18,7 @@ import { EventData, GestureEventData, GestureEvents, GesturesObserver, GestureTy
 })
 export class EzeeSearchBarComponent implements OnDestroy {
   @Input() public hint = 'Search';
+  @Input() public query = '';
   @Input() public dismissOnTapIn?: View;
   @Output() public readonly queryChange = new EventEmitter<string>();
   private outsideTap?: GesturesObserver;

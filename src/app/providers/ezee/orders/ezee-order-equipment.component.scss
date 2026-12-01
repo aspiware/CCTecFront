@@ -42,11 +42,22 @@
 }
 
 .close-button {
-  width: 38;
-  height: 38;
-  padding-top: 10;
-  font-size: 16;
-  text-align: center;
+  width: 32;
+  height: 32;
+  margin: 0;
+  padding: 0;
+  border-width: 1;
+  border-color: #48484a;
+  border-radius: 16;
+  background-color: #2c2c2e;
+  color: #ffffff;
+  font-size: 13;
+}
+
+.ns-light .close-button {
+  border-color: #d1d1d6;
+  background-color: #e5e5ea;
+  color: #1c1c1e;
 }
 
 .equipment-card {
