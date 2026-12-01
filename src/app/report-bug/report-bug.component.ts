@@ -15,14 +15,17 @@ let photoDelegateClass: any;
     <ModalStack dismissEnabled="false">
       <GridLayout rows="auto,*" [class]="dark ? 'report dark' : 'report'">
         <GridLayout columns="auto,*,auto" class="header">
-          <Button [text]="view === 'new' ? 'Close' : 'Back'" [isEnabled]="!busy" (tap)="back()"></Button>
+          <Button *ngIf="view === 'new'" text="&#xf00d;" class="fas close-button" accessibilityLabel="Close Report Bug"
+            verticalAlignment="center" [isEnabled]="!busy" (tap)="back()"></Button>
+          <Button *ngIf="view !== 'new'" text="Back" [isEnabled]="!busy" (tap)="back()"></Button>
           <Label col="1" [text]="view === 'new' ? 'Report Bug' : view === 'history' ? 'My Reports' : report?.reference"
             class="title" verticalAlignment="center" textAlignment="center"></Label>
-          <Button col="2" *ngIf="view === 'new'" text="My Reports" [isEnabled]="!busy" (tap)="history()"></Button>
+          <Button col="2" *ngIf="view === 'new'" text="My Reports" class="secondary-button history-button"
+            verticalAlignment="center" [isEnabled]="!busy" (tap)="history()"></Button>
         </GridLayout>
         <ScrollView row="1">
           <StackLayout padding="16">
-            <ActivityIndicator [busy]="busy" [visibility]="busy ? 'visible' : 'collapse'" width="24" height="24"></ActivityIndicator>
+            <ActivityIndicator *ngIf="busy && !pickingPhoto" [busy]="true" width="24" height="24"></ActivityIndicator>
             <Label [text]="error" *ngIf="error" class="notice" textWrap="true"></Label>
             <Label [text]="confirmation" *ngIf="confirmation && view === 'new'" class="notice" textWrap="true"></Label>
             <StackLayout *ngIf="view === 'new'">
@@ -30,14 +33,22 @@ let photoDelegateClass: any;
               <TextView class="field" hint="Describe the issue" [text]="description"
                 (textChange)="description = $event.value" [isEnabled]="!busy" height="140"></TextView>
               <Label text="Screenshots · up to 5 photos, 10 MB each" class="notice" textWrap="true"></Label>
-              <Label text="Review photos and remove any customer or order information before sending." textWrap="true"></Label>
               <GridLayout *ngFor="let photo of photos; let i = index" columns="64,*,auto" class="field">
                 <Image [src]="photo.preview" width="60" height="60" stretch="aspectFill" (tap)="preview = photo.preview"></Image>
-                <Label col="1" [text]="'Photo ' + (i + 1)" verticalAlignment="middle"></Label>
-                <Button col="2" text="Remove" [isEnabled]="!busy" (tap)="photos.splice(i, 1)"></Button>
+                <Label col="1" [text]="'Photo ' + (i + 1)" marginLeft="10" verticalAlignment="middle"></Label>
+                <Button col="2" text="&#xf2ed;" class="fas attachment-remove-icon"
+                  [accessibilityLabel]="'Remove photo ' + (i + 1)" [isEnabled]="!busy"
+                  (tap)="photos.splice(i, 1)"></Button>
               </GridLayout>
-              <Button text="Attach photo" [isEnabled]="!busy && photos.length < 5" (tap)="pick()"></Button>
-              <Button text="Send" class="primary" [isEnabled]="!busy && !!description.trim()" (tap)="submit()"></Button>
+              <GridLayout columns="*,*" class="report-actions">
+                <GridLayout col="0" class="attach-button">
+                  <Button [text]="pickingPhoto ? '' : 'Attach Photo'" class="secondary-button"
+                    accessibilityLabel="Attach Photo" [isEnabled]="!busy && photos.length < 5" (tap)="pick()"></Button>
+                  <ActivityIndicator *ngIf="pickingPhoto" [busy]="true" width="20" height="20"
+                    horizontalAlignment="center" verticalAlignment="center" [isUserInteractionEnabled]="false"></ActivityIndicator>
+                </GridLayout>
+                <Button col="1" text="Send" class="primary" [isEnabled]="!busy && !!description.trim()" (tap)="submit()"></Button>
+              </GridLayout>
             </StackLayout>
             <StackLayout *ngIf="view === 'history'">
               <Label *ngIf="!busy && !error && !reports.length" text="No reports yet."></Label>
@@ -63,10 +74,30 @@ let photoDelegateClass: any;
   styles: [`
     .report { background-color: #f2f2f7; color: #1c1c1e; }
     .header { padding: 12; }
+    .close-button {
+      width: 32; height: 32; margin: 0; padding: 0; border-width: 1;
+      border-color: #d1d1d6; border-radius: 16; background-color: #e5e5ea;
+      color: #1c1c1e; font-size: 13;
+    }
+    .dark .close-button { border-color: #48484a; background-color: #2c2c2e; color: #ffffff; }
+    .secondary-button {
+      min-height: 44; margin: 0; padding: 0 12; border-width: 1; border-radius: 12;
+      border-color: #a9c6ef; background-color: #e5efff; color: #17477f;
+      font-size: 13; font-weight: bold;
+    }
+    .dark .secondary-button { border-color: #41638f; background-color: #223854; color: #dceaff; }
+    .secondary-button.history-button { min-height: 38; height: 38; }
+    .report-actions { margin: 8 0; }
+    .attach-button { margin-right: 8; }
+    .attachment-remove-icon {
+      width: 44; height: 44; margin: 0; padding: 0; font-size: 18;
+      background-color: transparent; border-width: 0; color: #b42318;
+    }
+    .dark .attachment-remove-icon { color: #ff6961; }
     .title { font-size: 18; font-weight: bold; }
     .field { background-color: #ffffff; color: #1c1c1e; border-radius: 12; padding: 10; margin: 8 0; }
     .notice { margin: 8 0; }
-    .primary { background-color: #005bbb; color: #ffffff; border-radius: 12; }
+    .primary { background-color: #005bbb; color: #ffffff; border-radius: 12; min-height: 44; margin: 0; }
     .dark { background-color: #111111; color: #ffffff; }
     .dark .field { background-color: #252525; color: #ffffff; }
   `],
@@ -78,6 +109,7 @@ export class ReportBugComponent {
   error = '';
   confirmation = '';
   busy = false;
+  pickingPhoto = false;
   photos: Array<{ preview: ImageSource; bytes: ArrayBuffer }> = [];
   reports: BugReport[] = [];
   report?: BugReport;
@@ -155,8 +187,28 @@ export class ReportBugComponent {
   pick(): Promise<void> {
     return this.run(async () => {
       if (this.photos.length >= 5) return;
-      const image = await this.pickImage();
-      if (!image) return;
+      const results = await this.pickImages(5 - this.photos.length);
+      let skipped = 0;
+      for (const result of results) {
+        try {
+          const image = await new Promise<UIImage>((resolve, reject) => {
+            result.itemProvider.loadObjectOfClassCompletionHandler(UIImage.class(), (object, error) => {
+              if (object) resolve(object as UIImage);
+              else reject(error);
+            });
+          });
+          await this.addPhoto(image);
+        } catch {
+          skipped++;
+        }
+      }
+      if (skipped) {
+        this.error = `${skipped} photo(s) could not be added. Choose images up to 10 MB each.`;
+      }
+    }, true);
+  }
+
+  private async addPhoto(image: UIImage): Promise<void> {
       const data = UIImageJPEGRepresentation(image, 0.9);
       if (!data || data.length > 10_000_000) throw new Error('Choose a photo under 10 MB.');
       const filePath = path.join(knownFolders.temp().path, `bug-photo-${Date.now()}.jpg`);
@@ -166,11 +218,10 @@ export class ReportBugComponent {
       } finally {
         await File.fromPath(filePath).remove();
       }
-    });
   }
 
-  private pickImage(): Promise<UIImage | undefined> {
-    if (!__IOS__ || !UIImagePickerController.isSourceTypeAvailable(UIImagePickerControllerSourceType.PhotoLibrary)) {
+  private pickImages(limit: number): Promise<PHPickerResult[]> {
+    if (!__IOS__ || typeof PHPickerViewController === 'undefined') {
       throw new Error('Photo attachments are unavailable on this device.');
     }
     let presenter = Application.ios.rootController as UIViewController;
@@ -178,30 +229,30 @@ export class ReportBugComponent {
     if (!presenter) throw new Error('Unable to open the photo library.');
     return new Promise(resolve => {
       photoDelegateClass ??= (NSObject as any).extend({
-        imagePickerControllerDidCancel(controller: UIImagePickerController) {
-          controller.dismissViewControllerAnimatedCompletion(true, () => this.finish());
+        pickerDidFinishPicking(controller: PHPickerViewController, results: NSArray<PHPickerResult>) {
+          const selection = Array.from({ length: results.count }, (_, index) => results.objectAtIndex(index));
+          controller.dismissViewControllerAnimatedCompletion(true, () => this.finish(selection));
         },
-        imagePickerControllerDidFinishPickingMediaWithInfo(controller: UIImagePickerController, info: NSDictionary<any, any>) {
-          const image = info.objectForKey(UIImagePickerControllerOriginalImage);
-          controller.dismissViewControllerAnimatedCompletion(true, () => this.finish(image));
-        },
-      }, { protocols: [UIImagePickerControllerDelegate, UINavigationControllerDelegate], name: 'CCTecBugPhotoDelegate' });
+      }, { protocols: [PHPickerViewControllerDelegate], name: 'CCTecBugPhotoDelegate' });
       this.pickerDelegate = photoDelegateClass.new();
-      this.pickerDelegate.finish = (image?: UIImage) => {
+      this.pickerDelegate.finish = (selection: PHPickerResult[]) => {
         this.pickerDelegate = undefined;
-        resolve(image);
+        resolve(selection.slice(0, limit));
       };
-      const picker = UIImagePickerController.new();
-      picker.sourceType = UIImagePickerControllerSourceType.PhotoLibrary;
+      const configuration = PHPickerConfiguration.new();
+      configuration.filter = PHPickerFilter.imagesFilter;
+      configuration.selectionLimit = limit;
+      const picker = PHPickerViewController.alloc().initWithConfiguration(configuration);
       picker.modalPresentationStyle = UIModalPresentationStyle.FullScreen;
       picker.delegate = this.pickerDelegate;
       presenter.presentViewControllerAnimatedCompletion(picker, true, null);
     });
   }
 
-  private async run(task: () => Promise<void>): Promise<void> {
+  private async run(task: () => Promise<void>, pickingPhoto = false): Promise<void> {
     if (this.busy) return;
     this.busy = true;
+    this.pickingPhoto = pickingPhoto;
     this.error = '';
     try {
       await task();
@@ -209,6 +260,7 @@ export class ReportBugComponent {
       this.error = error?.message || 'Something went wrong. Please try again.';
     } finally {
       this.busy = false;
+      this.pickingPhoto = false;
       if (!(this.cdr as ViewRef).destroyed) this.cdr.detectChanges();
     }
   }
