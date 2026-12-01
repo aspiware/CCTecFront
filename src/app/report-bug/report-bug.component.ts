@@ -1,6 +1,6 @@
-import { ChangeDetectorRef, Component, ElementRef, NO_ERRORS_SCHEMA, ViewChild, ViewRef } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, NO_ERRORS_SCHEMA, OnDestroy, ViewChild, ViewRef } from '@angular/core';
 import { ModalDialogParams, NativeScriptCommonModule } from '@nativescript/angular';
-import { Application, Device, EventData, File, GestureEventData, ImageSource, ScrollView, TextView, knownFolders, path } from '@nativescript/core';
+import { Application, Device, EventData, File, GestureEventData, ImageSource, ScrollView, TextView, View, knownFolders, path } from '@nativescript/core';
 import { getFileAccess } from '@nativescript/core/file-system';
 import { VersionService } from '../shared/services/version.service';
 import { BugReport, BugReportsService } from './bug-reports.service';
@@ -19,7 +19,7 @@ interface ReportPhoto {
   schemas: [NO_ERRORS_SCHEMA],
   template: `
     <ModalStack dismissEnabled="false">
-      <GridLayout rows="auto,*" [class]="dark ? 'report dark' : 'report'" (tap)="onFormTap($event)">
+      <GridLayout rows="auto,auto,*" [class]="dark ? 'report dark' : 'report'" (tap)="onFormTap($event)">
         <GridLayout columns="auto,*,auto" class="header">
           <Button *ngIf="view === 'new'" text="&#xf00d;" class="fas close-button" accessibilityLabel="Close Report Bug"
             verticalAlignment="center" [isEnabled]="!busy" (tap)="back()"></Button>
@@ -29,11 +29,17 @@ interface ReportPhoto {
           <Button col="2" *ngIf="view === 'new'" text="My Reports" class="secondary-button history-button"
             verticalAlignment="center" [isEnabled]="!busy" (tap)="history()"></Button>
         </GridLayout>
-        <ScrollView row="1" (loaded)="onScrollLoaded($event)">
+        <GridLayout row="1" *ngIf="confirmation && view === 'new'" columns="auto,*,auto"
+          class="success-banner" (loaded)="animateConfirmation($event)">
+          <Label text="&#xf058;" class="fas success-icon" verticalAlignment="center"></Label>
+          <Label col="1" [text]="confirmation" textWrap="true" verticalAlignment="center"></Label>
+          <Button col="2" text="&#xf00d;" class="fas banner-close" accessibilityLabel="Dismiss confirmation"
+            (tap)="dismissConfirmation()"></Button>
+        </GridLayout>
+        <ScrollView row="2" (loaded)="onScrollLoaded($event)">
           <StackLayout padding="16">
             <ActivityIndicator *ngIf="busy && !pickingPhoto" [busy]="true" width="24" height="24"></ActivityIndicator>
             <Label [text]="error" *ngIf="error" class="notice" textWrap="true"></Label>
-            <Label [text]="confirmation" *ngIf="confirmation && view === 'new'" class="notice" textWrap="true"></Label>
             <StackLayout *ngIf="view === 'new'">
               <Label text="What happened in CCTec?" class="title"></Label>
               <TextView #descriptionInput class="field" hint="Describe the issue" [text]="description"
@@ -72,7 +78,7 @@ interface ReportPhoto {
             </StackLayout>
           </StackLayout>
         </ScrollView>
-        <GridLayout *ngIf="preview" rowSpan="2" rows="auto,*" backgroundColor="#111111">
+        <GridLayout *ngIf="preview" rowSpan="3" rows="auto,*" backgroundColor="#111111">
           <Button text="Close preview" color="#ffffff" (tap)="preview = undefined"></Button>
           <Image row="1" [src]="preview" stretch="aspectFit"></Image>
         </GridLayout>
@@ -105,12 +111,38 @@ interface ReportPhoto {
     .title { font-size: 18; font-weight: bold; }
     .field { background-color: #ffffff; color: #1c1c1e; border-radius: 12; padding: 10; margin: 8 0; }
     .notice { margin: 8 0; }
+    .success-banner {
+      margin: 0 16 8; padding: 4 8 4 12; border-radius: 12;
+      background-color: #dbf4e5; color: #14532d; font-weight: bold;
+    }
+    .success-icon { margin-right: 10; font-size: 17; }
+    .banner-close { width: 44; height: 44; margin: 0; padding: 0; background-color: transparent; color: #14532d; }
+    .dark .success-banner { background-color: #153c27; color: #c0f2d2; }
+    .dark .banner-close { color: #c0f2d2; }
     .primary { background-color: #005bbb; color: #ffffff; border-radius: 12; min-height: 44; margin: 0; }
     .dark { background-color: #111111; color: #ffffff; }
     .dark .field { background-color: #252525; color: #ffffff; }
   `],
 })
-export class ReportBugComponent {
+export class ReportBugComponent implements OnDestroy {
+  private confirmationTimer?: ReturnType<typeof setTimeout>;
+
+  animateConfirmation(event: EventData): void {
+    const banner = event.object as View;
+    banner.translateY = -18;
+    banner.opacity = 0;
+    void banner.animate({ translate: { x: 0, y: 0 }, opacity: 1, duration: 220, curve: 'easeOut' })
+      .catch(() => {});
+  }
+
+  dismissConfirmation(): void {
+    clearTimeout(this.confirmationTimer);
+    this.confirmation = '';
+  }
+
+  ngOnDestroy(): void {
+    clearTimeout(this.confirmationTimer);
+  }
   @ViewChild('descriptionInput') private descriptionInput?: ElementRef<TextView>;
 
   onFormTap(event: GestureEventData): void {
@@ -177,7 +209,12 @@ export class ReportBugComponent {
         platform: Device.os.toLowerCase(),
         osVersion: Device.osVersion,
       }, this.photos.map(photo => photo.bytes));
+      clearTimeout(this.confirmationTimer);
       this.confirmation = `Report submitted · ${result.reference}`;
+      this.confirmationTimer = setTimeout(() => {
+        this.dismissConfirmation();
+        if (!(this.cdr as ViewRef).destroyed) this.cdr.detectChanges();
+      }, 5000);
       this.description = '';
       this.photos = [];
     });
