@@ -127,10 +127,6 @@ export class EzeeSettingsComponent extends SettingsComponent {
     this.showPendingFeature('Update Token');
   }
 
-  public override async confirmDeleteAccount(): Promise<void> {
-    await this.showPendingFeature('Delete Account');
-  }
-
   private async showPendingFeature(feature: string): Promise<void> {
     await Dialogs.alert({
       title: feature,

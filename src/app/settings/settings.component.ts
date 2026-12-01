@@ -8,6 +8,7 @@ import { ConfigService } from '../shared/services/config.service';
 import { UsersService } from '../shared/services/users.service';
 import { VersionService } from '../shared/services/version.service';
 import { SettingsService } from './settings.service';
+import { finalize } from 'rxjs';
 
 @Component({
   standalone: true,
@@ -137,7 +138,12 @@ export class SettingsComponent implements OnInit, OnDestroy {
     this.routerExtensions.navigate(['/login'], { clearHistory: true });
   }
 
+  private isDeletingAccount = false;
+
   public async confirmDeleteAccount(): Promise<void> {
+    if (this.isDeletingAccount) {
+      return;
+    }
     if (isIOS) {
       this.showDeleteAccountConfirmIos();
       return;
@@ -297,11 +303,15 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
   private deleteAccount(): void {
     const userId = Number(this.usersService.getUser()?.userId || 0);
-    if (!userId) {
+    if (this.isDeletingAccount || (!this.isEzeeSettings && !userId)) {
       return;
     }
 
-    this.settingsService.deleteAccount(userId).subscribe({
+    this.isDeletingAccount = true;
+    const request = this.isEzeeSettings
+      ? this.settingsService.deleteEzeeAccount()
+      : this.settingsService.deleteAccount(userId);
+    request.pipe(finalize(() => { this.isDeletingAccount = false; })).subscribe({
       next: () => {
         this.logout();
       },

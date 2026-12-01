@@ -4,7 +4,7 @@
       <Label col="0" text="&#xf00d;" class="fas close-button" (tap)="cancel()"></Label>
       <StackLayout col="1">
         <Label text="Scan Equipment" class="scanner-title"></Label>
-        <Label [text]="autoFindEquipmentId ? 'Point the camera at the DSN or FSAN barcode' : ('Point the camera at the ' + fieldLabel + ' code')" class="scanner-subtitle"></Label>
+        <Label [text]="'Point the camera at the Serial Number or Barcode'" class="scanner-subtitle"></Label>
       </StackLayout>
     </GridLayout>
 
@@ -24,12 +24,13 @@
       <GridLayout *ngIf="!permissionError" row="0" col="0" rows="*,220,auto,*" columns="*,300,*" class="scanner-overlay">
         <StackLayout row="1" col="1" class="scan-frame"></StackLayout>
         <StackLayout row="2" col="0" colSpan="3" class="scanner-controls">
-          <Label [text]="autoFindEquipmentId ? 'Hold the DSN or FSAN code inside the frame' : 'Hold the code inside the frame'" class="scan-hint"></Label>
-          <GridLayout columns="*,auto,auto,auto,*" verticalAlignment="middle" class="auto-find-row">
-            <Label col="1" text="Auto Find DSN / FSAN" verticalAlignment="middle" class="auto-find-label"></Label>
-            <Label col="2" [text]="autoFindEquipmentId ? 'Yes' : 'No'" verticalAlignment="middle" class="auto-find-value"></Label>
-            <Switch col="3" [checked]="autoFindEquipmentId" verticalAlignment="middle" (checkedChange)="onAutoFindEquipmentIdChanged($event)"></Switch>
-          </GridLayout>
+          <Label [text]="'Hold the Serial inside the frame'" class="scan-hint"></Label>
+          <FlexboxLayout flexDirection="row" justifyContent="center" alignItems="center"
+            width="300" horizontalAlignment="center" class="auto-find-row">
+            <Label text="Auto Scan Serial" class="auto-find-label"></Label>
+            <Switch accessibilityLabel="Auto Scan Serial" [checked]="autoFindEquipmentId"
+              (checkedChange)="onAutoFindEquipmentIdChanged($event)"></Switch>
+          </FlexboxLayout>
           <Label
             [text]="autoFindEquipmentId && detectedCode ? ('Detected: ' + detectedCode + ' — looking for DSN / FSAN') : ' '"
             textWrap="true"

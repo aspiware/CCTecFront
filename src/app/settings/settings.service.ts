@@ -1,6 +1,7 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { Observable, of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
+import { getString } from '@nativescript/core/application-settings';
 import { ConfigService } from '../shared/services/config.service';
 import { UsersService } from '../shared/services/users.service';
 import { SettingModel } from './setting.model';
@@ -159,6 +160,18 @@ export class SettingsService {
     }
     return this.httpClient.put<void>(
       `${this.configService.getUrlBase()}/auth/deleteAccount/${userId}`, null
+    );
+  }
+
+  public deleteEzeeAccount(): Observable<void> {
+    const token = getString('token', '').trim();
+    if (!token) {
+      return throwError(() => new Error('Missing Ezee session.'));
+    }
+    return this.httpClient.put<void>(
+      `${this.configService.getUrlBase()}/ezee-fiber/auth/deleteAccount`,
+      null,
+      { headers: new HttpHeaders({ Authorization: `Bearer ${token}` }) }
     );
   }
 }

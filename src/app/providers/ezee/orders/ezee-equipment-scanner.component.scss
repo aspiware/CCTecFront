@@ -71,8 +71,7 @@
 }
 
 .auto-find-row {
-  width: 300;
-  min-height: 48;
+  height: 48;
   margin-top: 14;
   padding: 0 12;
   color: #ffffff;
@@ -85,12 +84,7 @@
 .auto-find-label {
   font-size: 14;
   font-weight: 600;
-}
-
-.auto-find-value {
-  margin-right: 8;
-  font-size: 13;
-  opacity: 0.8;
+  margin-right: 12;
 }
 
 .torch-button {
