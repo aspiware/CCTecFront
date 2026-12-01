@@ -12,17 +12,19 @@ import { EzeeSmsSettingsService, EzeeSmsType, readEzeeSms } from './ezee-sms-tem
   schemas: [NO_ERRORS_SCHEMA],
   template: `
     <ActionBar class="action-bar" [title]="title">
-      <ActionItem ios.position="right" [visibility]="loaded && !busy ? 'visible' : 'collapse'">
+      <ActionItem ios.position="right" [visibility]="busy ? 'collapse' : 'visible'">
         <StackLayout>
           <MenuButton style="height: 48; width: 35; padding: 0; margin: 0;" [useSFIcon]="true"
             [sfIconName]="'ellipsis.circle'" [isRightSide]="true" [options]="saveMenu"
-            accessibilityLabel="SMS settings actions" (selected)="save()"></MenuButton>
+            [isEnabled]="loaded" accessibilityLabel="SMS settings actions" (selected)="save()"></MenuButton>
         </StackLayout>
+      </ActionItem>
+      <ActionItem ios.position="right" [visibility]="busy ? 'visible' : 'collapse'">
+        <ActivityIndicator [busy]="busy" width="20" height="20"></ActivityIndicator>
       </ActionItem>
     </ActionBar>
     <ScrollView [class]="isDarkTheme ? 'sms-editor sms-dark' : 'sms-editor'">
       <StackLayout padding="16">
-        <ActivityIndicator *ngIf="busy" [busy]="true" width="28" height="28"></ActivityIndicator>
         <Label *ngIf="error" [text]="error" textWrap="true"></Label>
         <Button *ngIf="!loaded && !busy" text="Retry" (tap)="load()"></Button>
         <StackLayout *ngIf="loaded">
@@ -86,7 +88,7 @@ export class EzeeSmsEditorComponent {
     private readonly cdr: ChangeDetectorRef,
   ) {
     this.type = route.snapshot.data['type'];
-    this.title = this.type === 'availability' ? 'Availability' : 'Google Review';
+    this.title = this.type === 'availability' ? 'Availability SMS' : 'Google Review SMS';
     this.hint = this.type === 'availability'
       ? 'Use {customer} for the customer name and {time} for the appointment time.'
       : 'Use {customer} for the customer name, {techName} for the technician name, {techNumber} for the technician number, and {reviewLink} for the review link.';
