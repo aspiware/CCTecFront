@@ -26,7 +26,6 @@ import { EzeeHomeComponent } from './providers/ezee/home/ezee-home.component';
 import { EzeeOrdersComponent } from './providers/ezee/orders/ezee-orders.component';
 import { EzeeSettingsComponent } from './providers/ezee/settings/ezee-settings.component';
 import { EzeeJobsComponent } from './providers/ezee/jobs/ezee-jobs.component';
-import { EzeeExpensesComponent } from './providers/ezee/expenses/ezee-expenses.component';
 import { EzeePayrollComponent } from './providers/ezee/settings/ezee-payroll.component';
 import { EzeePayRateComponent } from './providers/ezee/settings/ezee-pay-rate.component';
 import { EzeeSmsEditorComponent } from './providers/ezee/settings/ezee-sms-editor.component';
@@ -166,7 +165,7 @@ export const routes: Routes = [
       {
         path: 'expenses',
         outlet: 'ezeeExpensesTab',
-        component: EzeeExpensesComponent,
+        component: ExpensesComponent,
       },
       {
         path: 'settings',

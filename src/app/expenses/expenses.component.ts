@@ -1,6 +1,6 @@
 import { ChangeDetectorRef, Component, NO_ERRORS_SCHEMA, OnDestroy, OnInit, ViewContainerRef } from '@angular/core';
 import { ModalDialogService, NativeScriptCommonModule } from '@nativescript/angular';
-import { alert, Application, ObservableArray, Page, Screen, Utils } from '@nativescript/core';
+import { alert, Application, Dialogs, ObservableArray, Page, Screen, Utils } from '@nativescript/core';
 import { NativeScriptUIListViewModule } from 'nativescript-ui-listview/angular';
 import { ActivatedRoute, Router } from '@angular/router';
 import { CustomerInfoComponent } from '../customer-info/customer-info.component';
@@ -14,11 +14,14 @@ import { UserModel } from '../shared/models/user.model';
 import { ConfigService } from '../shared/services/config.service';
 import { UsersService } from '../shared/services/users.service';
 import { WifiConfigComponent } from '../wifi-config/wifi-config.component';
+import { ProviderService } from '../shared/services/provider.service';
+import { openEzeeFile } from '../providers/ezee/ezee-file';
+import { EzeeSearchBarComponent } from '../providers/ezee/orders/ezee-search-bar.component';
 
 @Component({
   standalone: true,
   selector: 'app-expenses',
-  imports: [NativeScriptCommonModule, NativeScriptUIListViewModule],
+  imports: [NativeScriptCommonModule, NativeScriptUIListViewModule, EzeeSearchBarComponent],
   schemas: [NO_ERRORS_SCHEMA],
   templateUrl: './expenses.component.html',
   styleUrl: './expenses.component.scss',
@@ -58,7 +61,8 @@ export class ExpensesComponent implements OnInit, OnDestroy {
     private configService: ConfigService,
     private router: Router,
     private activatedRoute: ActivatedRoute,
-    private page: Page
+    private page: Page,
+    private providerService: ProviderService
   ) {}
 
   ngOnInit(): void {
@@ -118,6 +122,10 @@ export class ExpensesComponent implements OnInit, OnDestroy {
   public onExpensesSearchChange(value: string): void {
     this.expensesSearch = String(value || '');
     this.applyExpensesFilter();
+  }
+
+  public get isEzeeFiber(): boolean {
+    return this.providerService.isEzeeFiber();
   }
 
   public clearExpensesSearch(): void {
@@ -271,6 +279,15 @@ export class ExpensesComponent implements OnInit, OnDestroy {
     }
 
     if (!__IOS__) {
+      if (this.providerService.isEzeeFiber()) {
+        const actions = files.map((file: any, index: number) => `${index + 1}. ${this.getExpenseFileName(file, index)}`);
+        const selection = await Dialogs.action({ title: 'Files', cancelButtonText: 'Cancel', actions });
+        const index = actions.indexOf(selection);
+        if (index !== -1) {
+          await this.openEzeeAttachment(item.id, files[index], this.getExpenseFileName(files[index], index));
+        }
+        return;
+      }
       const message = files
         .map((file: any, index: number) => `${index + 1}. ${this.getExpenseFileName(file, index)}`)
         .join('\n');
@@ -306,7 +323,9 @@ export class ExpensesComponent implements OnInit, OnDestroy {
       const fileUrl = this.getExpenseFileUrl(file);
       alertController.addAction(
         UIAlertAction.actionWithTitleStyleHandler(fileName, UIAlertActionStyle.Default, () => {
-          if (fileUrl) {
+          if (this.providerService.isEzeeFiber()) {
+            void this.openEzeeAttachment(item.id, file, fileName);
+          } else if (fileUrl) {
             Utils.openUrl(encodeURI(fileUrl));
           }
         })
@@ -1222,6 +1241,21 @@ export class ExpensesComponent implements OnInit, OnDestroy {
     }
 
     return `Attachment ${index + 1}`;
+  }
+
+  private async openEzeeAttachment(expenseId: number, file: { id: number }, filename: string): Promise<void> {
+    try {
+      const localPath = await this.expensesService.downloadEzeeAttachment(expenseId, file.id, filename);
+      if (!openEzeeFile(localPath, filename)) {
+        throw new Error('Unable to open the expense attachment.');
+      }
+    } catch (error) {
+      await alert({
+        title: 'Files',
+        message: error instanceof Error ? error.message : 'Unable to open the expense attachment.',
+        okButtonText: 'OK',
+      });
+    }
   }
 
   private getExpenseFileUrl(file: any): string {
