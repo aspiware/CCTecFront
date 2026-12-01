@@ -209,7 +209,7 @@ export class EzeeInstallNoteComponent implements OnInit, OnDestroy {
 
   private buildNote(): string {
     return [
-      `Address: ${this.fields.address}`,
+      `Address: ${this.fields.address.trimEnd().replace(/\b(\d{5})-\d{4}$/, '$1')}`,
       `Pre-Installation Walkthrough, Performed With: ${this.fields.walkthroughPerformedWith}`,
       `Equipment Location: ${this.fields.equipmentLocation}`,
       `Fiber Installation Process: ${this.fields.fiberInstallationProcess}`,
@@ -223,7 +223,7 @@ export class EzeeInstallNoteComponent implements OnInit, OnDestroy {
       `Eero Serial Number: ${this.fields.eeroSerialNumber}`,
       `Tech notes: ${this.fields.techNotes}`,
       `Tech: ${this.fields.techNameId}`,
-      `Date: ${this.fields.date}`,
+      `Date: ${this.fields.date.replace(/^(\d{4})-(\d{2})-(\d{2})(?:T.*)?$/, '$2/$3/$1')}`,
     ].join('\n');
   }
 

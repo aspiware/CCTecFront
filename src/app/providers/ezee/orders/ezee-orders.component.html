@@ -97,7 +97,7 @@
           </GridLayout>
 
           <Label class="second-row" (longPress)="selectOrder(order); showMenu($event, order.address, 'address')"
-            [text]="order.address || 'Address unavailable'">
+            [text]="formatCardAddress(order.address)">
           </Label>
 
           <GridLayout rows="auto" columns="auto, *, auto" class="meta-row">

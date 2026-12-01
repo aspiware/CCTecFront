@@ -8,7 +8,7 @@
   </ActionItem>
 </ActionBar>
 
-<StackLayout [class]="'container ' + (isDarkTheme ? 'theme-dark' : 'theme-light')" (loaded)="onRootLoaded()">
+<StackLayout #expensesContent [class]="'container ' + (isDarkTheme ? 'theme-dark' : 'theme-light')" (loaded)="onRootLoaded()">
   <GridLayout rows="auto,auto" columns="*" style="margin-right: 10; margin-top: 10;">
     <GridLayout row="0" columns="auto,auto,*" class="jobs-filters-row">
       <GridLayout col="0" rows="auto" horizontalAlignment="left" class="date-filter-block">
@@ -42,7 +42,11 @@
         </MenuButton>
       </GridLayout>
 
-      <GridLayout col="1" columns="*,auto" class="input-shell" width="100%">
+      <StackLayout *ngIf="isEzeeFiber" col="1">
+        <app-ezee-search-bar hint="Search expenses" [dismissOnTapIn]="expensesContent"
+          (queryChange)="onExpensesSearchChange($event)"></app-ezee-search-bar>
+      </StackLayout>
+      <GridLayout *ngIf="!isEzeeFiber" col="1" columns="*,auto" class="input-shell" width="100%">
         <TextField
           col="0"
           hint="Search by type, note, or category"
