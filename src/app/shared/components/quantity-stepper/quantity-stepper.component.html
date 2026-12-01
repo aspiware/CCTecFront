@@ -17,6 +17,8 @@
       textAlignment="center"
       class="stepper-input"
       [isEnabled]="!disabled"
+      (focus)="inputInteraction.emit()"
+      (tap)="inputInteraction.emit()"
       (textChange)="onTextChange($event.value)">
     </TextField>
 

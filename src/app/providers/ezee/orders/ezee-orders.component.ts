@@ -97,6 +97,7 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
       { name: 'Add Note', icon: 'note.text.badge.plus' },
       { name: 'Add Install Note', icon: 'text.badge.plus' },
       { name: 'OSP Template', icon: 'ticket.fill' },
+      { name: 'TDF Template', icon: 'ticket' },
       { name: 'Finalize', icon: 'checkmark.circle.fill' },
     ],
   };
@@ -526,6 +527,9 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
       case 'OSP Template':
         this.openOspTicketTemplate(order);
         return;
+      case 'TDF Template':
+        this.openOspTicketTemplate(order, 'TDF');
+        return;
       case 'Finalize':
         this.openFinalizeModal(order);
         return;
@@ -588,14 +592,14 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
     });
   }
 
-  public openOspTicketTemplate(order: EzeeOrderListItem): void {
+  public openOspTicketTemplate(order: EzeeOrderListItem, kind: 'OSP' | 'TDF' = 'OSP'): void {
     if (!order || this.isOrderMenuLoading(order)) {
       return;
     }
     this.selectOrder(order);
 
     const options: any = {
-      context: { order },
+      context: { order, kind },
       viewContainerRef: this.vcRef,
       animated: true,
       fullscreen: false,
@@ -610,8 +614,8 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
     this.modalService.showModal(EzeeOspTicketComponent, options).catch((error) => {
       console.log('[EzeeOrders] Failed to open OSP ticket modal', error);
       alert({
-        title: 'OSP Template',
-        message: 'Unable to open the OSP ticket template.',
+        title: `${kind} Template`,
+        message: `Unable to open the ${kind} template.`,
         okButtonText: 'OK',
       });
     });

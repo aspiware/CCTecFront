@@ -5,7 +5,7 @@
     <GridLayout row="0" col="0" rows="auto,*,auto" class="modal-card">
       <GridLayout row="0" columns="*,auto" class="header">
         <StackLayout col="0">
-          <Label text="OSP Template" class="modal-title"></Label>
+          <Label [text]="title" class="modal-title"></Label>
           <Label [text]="'Order #' + order.number" class="order-number"></Label>
         </StackLayout>
         <Label col="1" text="&#xf00d;" class="fas close-button" (tap)="close()"></Label>
@@ -28,6 +28,72 @@
           (loaded)="onScrollViewLoaded($event)"
           (tap)="onContainerTap($event)">
           <StackLayout class="form">
+            <StackLayout *ngIf="isTdf">
+              <Label text="Job Type: TDF" class="input-label"></Label>
+              <ng-container *ngFor="let field of tdfFields; let i = index">
+              <StackLayout *ngIf="field.label !== 'Pets at terminal location' && field.control !== 'obstacles' && field.label !== 'Supervisor'" [ngSwitch]="field.control">
+                <Label *ngIf="field.control !== 'footage' && field.label !== 'Bores required' && field.label !== 'Tech'"
+                  [text]="field.label" class="input-label" textWrap="true"></Label>
+                <SegmentedBar *ngSwitchCase="'easement'" [selectedIndex]="field.value === 'Front' ? 0 : field.value === 'Rear' ? 1 : -1"
+                  (selectedIndexChange)="setTdfEasement(field, $event.value)">
+                  <SegmentedBarItem title="Front"></SegmentedBarItem>
+                  <SegmentedBarItem title="Rear"></SegmentedBarItem>
+                </SegmentedBar>
+                <GridLayout *ngSwitchCase="'footage'" columns="3*,16,2*" rows="auto,auto" marginTop="14">
+                  <Label [text]="field.label + ' (' + field.value + ' ft)'" class="input-label" textWrap="true" verticalAlignment="bottom"></Label>
+                  <app-quantity-stepper row="1" [value]="+field.value"
+                    [min]="0" [max]="99999" [step]="1" (inputInteraction)="onInputTap()"
+                    (valueChange)="field.value = $event.toString(); updatePreview()">
+                  </app-quantity-stepper>
+                  <ng-container *ngIf="tdfObstacleField as obstacle">
+                    <Label col="2" [text]="obstacle.label" class="input-label" textWrap="true" verticalAlignment="bottom"></Label>
+                    <MenuButton row="1" col="2" [text]="obstacle.value + '  ▾'" class="input obstacle-selector"
+                      [accessibilityLabel]="obstacle.label + ': ' + obstacle.value" [options]="obstacleOptions"
+                      textAlignment="left" horizontalAlignment="stretch" (selected)="selectTdfObstacle(obstacle, $event)">
+                    </MenuButton>
+                  </ng-container>
+                </GridLayout>
+                <ng-container *ngSwitchCase="'toggle'">
+                  <GridLayout *ngIf="field.label === 'Bores required'; else singleToggle" columns="*,*">
+                    <StackLayout *ngFor="let toggle of tdfFields.slice(i, i + 2); let col = index"
+                      [col]="col" [marginRight]="col === 0 ? 6 : 0" [marginLeft]="col === 1 ? 6 : 0">
+                      <Label [text]="toggle.label" class="input-label" textWrap="true" minHeight="36" verticalTextAlignment="bottom"></Label>
+                      <ng-container *ngTemplateOutlet="toggleControl; context: { $implicit: toggle }"></ng-container>
+                    </StackLayout>
+                  </GridLayout>
+                  <ng-template #singleToggle>
+                    <ng-container *ngTemplateOutlet="toggleControl; context: { $implicit: field }"></ng-container>
+                  </ng-template>
+                </ng-container>
+                <ng-container *ngSwitchDefault>
+                <GridLayout *ngIf="field.label === 'Tech'; else regularField" columns="*,12,*">
+                  <StackLayout *ngFor="let person of tdfFields.slice(i, i + 2); let col = index" [col]="col * 2">
+                    <Label [text]="person.label" class="input-label"></Label>
+                    <TextField [(ngModel)]="person.value" (ngModelChange)="updatePreview()" (focus)="onInputTap()"
+                      (tap)="onInputTap()" returnKeyType="done" (returnPress)="dismissKeyboard()" class="input"></TextField>
+                  </StackLayout>
+                </GridLayout>
+                <ng-template #regularField>
+                <TextView *ngIf="field.label === 'Issue' || field.label === 'Tech Notes'; else singleLine"
+                  [(ngModel)]="field.value" (ngModelChange)="updatePreview()" (focus)="onInputTap()" (touch)="onInputTap()"
+                  class="text-area"></TextView>
+                <ng-template #singleLine>
+                  <TextField [(ngModel)]="field.value" (ngModelChange)="updatePreview()" (focus)="onInputTap()" (tap)="onInputTap()"
+                    [hint]="field.hint || ''" returnKeyType="done" (returnPress)="dismissKeyboard()" class="input"></TextField>
+                </ng-template>
+                </ng-template>
+                </ng-container>
+              </StackLayout>
+              </ng-container>
+              <ng-template #toggleControl let-toggle>
+                <GridLayout rows="*" columns="*,auto" class="input">
+                  <Label [text]="toggle.value" verticalAlignment="center"></Label>
+                  <Switch col="1" verticalAlignment="center" [accessibilityLabel]="toggle.label" [checked]="toggle.value === 'Yes'"
+                    (checkedChange)="toggle.value = $event.value ? 'Yes' : 'No'; updatePreview()"></Switch>
+                </GridLayout>
+              </ng-template>
+            </StackLayout>
+            <ng-container *ngIf="!isTdf">
             <Label text="Customer Type" class="input-label"></Label>
             <TextField [(ngModel)]="fields.customerType" (ngModelChange)="updatePreview()" (tap)="onInputTap()" (focus)="onInputTap()" returnKeyType="done" (returnPress)="dismissKeyboard()" class="input"></TextField>
 
@@ -61,6 +127,7 @@
             <Label text="Tech Notes" class="input-label"></Label>
             <TextView [(ngModel)]="fields.techNotes" (ngModelChange)="updatePreview()" (tap)="onInputTap()" (touch)="onInputTap()" (focus)="onInputTap()" hint="Enter technician notes" class="text-area"></TextView>
 
+            </ng-container>
             <Label text="PREVIEW" class="preview-title"></Label>
             <TextView [text]="preview" editable="false" class="preview"></TextView>
           </StackLayout>

@@ -1,27 +1,36 @@
 import { ChangeDetectorRef, Component, NO_ERRORS_SCHEMA, OnDestroy, OnInit } from '@angular/core';
+import { CommonModule } from '@angular/common';
 import {
   ModalDialogParams,
   NativeScriptCommonModule,
   NativeScriptFormsModule,
 } from '@nativescript/angular';
 import { alert, Application, isAndroid, isIOS, Utils } from '@nativescript/core';
+import { MenuButtonAction, MenuEvent } from '../../../shared/components/menu-button/common';
 import { finalize, Subscription } from 'rxjs';
 import {
   EzeeOspTicketFields,
   EzeeOrderListItem,
 } from './ezee-order.model';
 import { EzeeOrdersService } from './ezee-orders.service';
+import { UsersService } from '../../../shared/services/users.service';
+import { QuantityStepperComponent } from '../../../shared/components/quantity-stepper/quantity-stepper.component';
 
 @Component({
   standalone: true,
   selector: 'app-ezee-osp-ticket',
-  imports: [NativeScriptCommonModule, NativeScriptFormsModule],
+  imports: [CommonModule, NativeScriptCommonModule, NativeScriptFormsModule, QuantityStepperComponent],
   schemas: [NO_ERRORS_SCHEMA],
   templateUrl: './ezee-osp-ticket.component.html',
   styleUrl: './ezee-osp-ticket.component.scss',
 })
 export class EzeeOspTicketComponent implements OnInit, OnDestroy {
   public readonly order: EzeeOrderListItem;
+  public readonly isTdf: boolean;
+  public readonly obstacleOptions: MenuButtonAction[] =
+    ['None', 'Driveway', 'Street', 'Sidewalk', 'Other'].map(name => ({ name }));
+  public readonly title: string;
+  public readonly tdfFields: Array<{ label: string; value: string; hint?: string; control?: 'easement' | 'footage' | 'toggle' | 'obstacles' }>;
   public fields: EzeeOspTicketFields = this.emptyFields();
   public preview = '';
   public isLoading = false;
@@ -33,13 +42,36 @@ export class EzeeOspTicketComponent implements OnInit, OnDestroy {
   public constructor(
     private modalParams: ModalDialogParams,
     private ordersService: EzeeOrdersService,
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
+    usersService: UsersService,
   ) {
     this.order = this.modalParams.context?.order || ({} as EzeeOrderListItem);
+    this.isTdf = this.modalParams.context?.kind === 'TDF';
+    this.title = this.isTdf ? 'TDF Template' : 'OSP Template';
+    const tech = this.isTdf ? usersService.getUser() : null;
+    this.tdfFields = this.isTdf ? [
+      { label: 'Job #', value: String(this.order.number ?? '') },
+      { label: 'Easement', value: '', control: 'easement' },
+      { label: 'Address', value: this.formatTdfAddress(String(this.order.address ?? '')) },
+      { label: 'Terminal address', value: '' },
+      { label: 'Drop footage', value: '0', control: 'footage' },
+      { label: 'Bores required', value: 'No', control: 'toggle' },
+      { label: 'Pets at terminal location', value: 'No', control: 'toggle' },
+      { label: 'Drop path obstacles', value: 'None', control: 'obstacles' },
+      { label: 'Issue', value: '' },
+      { label: 'Service Date', value: this.formatTdfServiceDate(String(this.order.date ?? '')), hint: 'MM/DD/YYYY' },
+      { label: 'Tech', value: String(tech?.techCode || tech?.techNumber || '').trim() },
+      { label: 'Supervisor', value: '' },
+      { label: 'Tech Notes', value: '' },
+    ] : [];
   }
 
   public ngOnInit(): void {
-    this.loadTemplate();
+    if (this.isTdf) {
+      this.updatePreview();
+    } else {
+      this.loadTemplate();
+    }
   }
 
   public ngOnDestroy(): void {
@@ -59,6 +91,27 @@ export class EzeeOspTicketComponent implements OnInit, OnDestroy {
 
   public updatePreview(): void {
     this.preview = this.buildTicket();
+  }
+
+  public setTdfEasement(field: { value: string }, index: number): void {
+    if (index === 0 || index === 1) {
+      field.value = index === 0 ? 'Front' : 'Rear';
+      this.updatePreview();
+    }
+  }
+
+  public get tdfObstacleField() {
+    return this.tdfFields.find(field => field.control === 'obstacles');
+  }
+
+  public selectTdfObstacle(field: { value: string }, event: MenuEvent): void {
+    this.dismissKeyboard();
+    const selected = this.obstacleOptions[event.index]?.name;
+    if (selected) {
+      field.value = selected;
+      this.updatePreview();
+      this.cdr.detectChanges();
+    }
   }
 
   public onInputTap(): void {
@@ -102,7 +155,7 @@ export class EzeeOspTicketComponent implements OnInit, OnDestroy {
     this.preview = this.buildTicket();
     Utils.copyToClipboard(this.preview);
     alert({
-      title: 'OSP Template',
+      title: this.title,
       message: 'Ticket copied to the clipboard.',
       okButtonText: 'OK',
     });
@@ -156,7 +209,7 @@ export class EzeeOspTicketComponent implements OnInit, OnDestroy {
       throw new Error('Sharing is not available on this device.');
     } catch (error) {
       alert({
-        title: 'OSP Template',
+        title: this.title,
         message: String((error as any)?.message || 'Unable to share the ticket.'),
         okButtonText: 'OK',
       });
@@ -195,6 +248,19 @@ export class EzeeOspTicketComponent implements OnInit, OnDestroy {
   }
 
   private buildTicket(): string {
+    if (this.isTdf) {
+      return [
+        'TDF Referral Template',
+        '',
+        'Job Type: TDF',
+        ...this.tdfFields.flatMap(({ label, value, control }) => {
+          const displayValue = label === 'Service Date' ? this.formatTdfServiceDate(value)
+            : label === 'Address' ? this.formatTdfAddress(value) : value;
+          const line = `${label}: ${displayValue}${control === 'footage' ? ' ft' : ''}`;
+          return label === 'Issue' ? ['', line] : [line];
+        }),
+      ].join('\n');
+    }
     return [
       'OSP Referral Template',
       '',
@@ -222,6 +288,17 @@ export class EzeeOspTicketComponent implements OnInit, OnDestroy {
       return className.includes('EditText');
     }
     return false;
+  }
+
+  private formatTdfAddress(value: string): string {
+    return value.trimEnd().replace(/\b(\d{5})-(?:\d{4})?$/, '$1');
+  }
+
+  private formatTdfServiceDate(value: string): string {
+    return value.trim()
+      .replace(/^(\d{4})-(\d{2})-(\d{2})(?:[T ].*)?$/, '$2/$3/$1')
+      .replace(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/, (_, month: string, day: string, year: string) =>
+        `${month.padStart(2, '0')}/${day.padStart(2, '0')}/${year}`);
   }
 
   private normalizeFields(value: Partial<EzeeOspTicketFields> | null | undefined): EzeeOspTicketFields {

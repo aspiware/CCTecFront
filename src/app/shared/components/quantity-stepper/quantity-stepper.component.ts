@@ -17,6 +17,7 @@ export class QuantityStepperComponent {
   @Input() step = 1;
   @Input() disabled = false;
   @Output() valueChange = new EventEmitter<number>();
+  @Output() inputInteraction = new EventEmitter<void>();
 
   public decrement(): void {
     if (this.disabled) {
