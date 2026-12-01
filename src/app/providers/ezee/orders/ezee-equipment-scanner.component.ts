@@ -108,39 +108,31 @@ export class EzeeEquipmentScannerComponent implements OnDestroy {
   }
 
   private findDsnOrFsan(results: BarcodeResult[]): string {
-    for (const barcode of results) {
-      const value = String(barcode?.rawValue || barcode?.displayValue || '')
-        .trim()
-        .toUpperCase();
-      if (!value) {
-        continue;
-      }
-      if (this.detectedCode !== value) {
-        this.detectedCode = value;
-        this.cdr.detectChanges();
-      }
+    const values = results
+      .map(barcode => String(barcode?.rawValue || barcode?.displayValue || '').trim().toUpperCase())
+      .filter(Boolean);
+    if (values.length && this.detectedCode !== values[0]) {
+      this.detectedCode = values[0];
+      this.cdr.detectChanges();
+    }
 
-      const separatedDsn = value.match(
-        /(?:^|[^A-Z0-9])([A-Z0-9]{4})[-\s]+([A-Z0-9]{4})[-\s]+([A-Z0-9]{4})[-\s]+([A-Z0-9]{4})(?:$|[^A-Z0-9])/
-      );
-      if (separatedDsn) {
-        return separatedDsn.slice(1, 5).join('');
-      }
+    const candidates = values.map(value => value.replace(/^\][A-Z][0-9]/, ''));
+    for (const value of candidates) {
+      const labeled = value.match(/(?:^|[^A-Z0-9])FSAN\s*[:=]?\s*((?!OMSN)[A-Z]{4})[-\s]*([0-9A-F]{8})(?![A-Z0-9])/);
+      if (labeled) return labeled[1] + labeled[2];
 
-      const withoutLabel = value.replace(/^(?:DSN|FSAN)\s*:?\s*/i, '');
-      const compactValue = withoutLabel.replace(/[^A-Z0-9]/g, '');
-      if (compactValue.length === 16 && /[A-Z]/.test(compactValue)) {
-        return compactValue;
-      }
+      // OMSN is a separate identifier on the equipment label.
+      const standalone = value.match(/^((?!OMSN)[A-Z]{4})[-\s]*([0-9A-F]{8})$/);
+      if (standalone) return standalone[1] + standalone[2];
+    }
 
-      // A PON FSAN consists of a four-letter vendor ID followed by an
-      // eight-character hexadecimal equipment identifier. Extract it from
-      // the detected payload because some readers include a symbology prefix,
-      // label, control characters, or separators around the barcode value.
-      const compactPayload = value.replace(/[^A-Z0-9]/g, '');
-      const fsan = compactPayload.match(/[A-Z]{4}[0-9A-F]{8}/);
-      if (fsan) {
-        return fsan[0];
+    for (const value of candidates) {
+      const dsn = value.replace(/^DSN\s*:?\s*/, '');
+      if (/^(?:OMSN|FSAN)/.test(dsn)) continue;
+      const separated = dsn.match(/^([A-Z0-9]{4})(?:[-\s]+[A-Z0-9]{4}){3}$/);
+      const compact = dsn.replace(/[-\s]/g, '');
+      if ((separated || /^[A-Z0-9]{16}$/.test(dsn)) && /[A-Z]/.test(compact)) {
+        return compact;
       }
     }
     return '';
