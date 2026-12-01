@@ -7,6 +7,12 @@ import { BugReport, BugReportsService } from './bug-reports.service';
 
 let photoDelegateClass: any;
 
+interface ReportPhoto {
+  id: string;
+  preview: ImageSource;
+  bytes: ArrayBuffer;
+}
+
 @Component({
   standalone: true,
   imports: [NativeScriptCommonModule],
@@ -32,14 +38,16 @@ let photoDelegateClass: any;
               <Label text="What happened in CCTec?" class="title"></Label>
               <TextView class="field" hint="Describe the issue" [text]="description"
                 (textChange)="description = $event.value" [isEnabled]="!busy" height="140"></TextView>
-              <Label text="Screenshots · up to 5 photos, 10 MB each" class="notice" textWrap="true"></Label>
-              <GridLayout *ngFor="let photo of photos; let i = index" columns="64,*,auto" class="field">
-                <Image [src]="photo.preview" width="60" height="60" stretch="aspectFill" (tap)="preview = photo.preview"></Image>
+              <Label [text]="'Screenshots · ' + photos.length + '/5 attached · 10 MB each'" class="notice" textWrap="true"></Label>
+              <StackLayout>
+              <GridLayout *ngFor="let photo of photos; let i = index; trackBy: trackPhoto" rows="60" columns="64,*,auto" class="field">
+                <Image col="0" [imageSource]="photo.preview" width="60" height="60" stretch="aspectFill" (tap)="preview = photo.preview"></Image>
                 <Label col="1" [text]="'Photo ' + (i + 1)" marginLeft="10" verticalAlignment="middle"></Label>
                 <Button col="2" text="&#xf2ed;" class="fas attachment-remove-icon"
                   [accessibilityLabel]="'Remove photo ' + (i + 1)" [isEnabled]="!busy"
                   (tap)="photos.splice(i, 1)"></Button>
               </GridLayout>
+              </StackLayout>
               <GridLayout columns="*,*" class="report-actions">
                 <GridLayout col="0" class="attach-button">
                   <Button [text]="pickingPhoto ? '' : 'Attach Photo'" class="secondary-button"
@@ -110,7 +118,8 @@ export class ReportBugComponent {
   confirmation = '';
   busy = false;
   pickingPhoto = false;
-  photos: Array<{ preview: ImageSource; bytes: ArrayBuffer }> = [];
+  photos: ReportPhoto[] = [];
+  readonly trackPhoto = (_index: number, photo: ReportPhoto): string => photo.id;
   reports: BugReport[] = [];
   report?: BugReport;
   preview?: ImageSource;
@@ -187,40 +196,45 @@ export class ReportBugComponent {
   pick(): Promise<void> {
     return this.run(async () => {
       if (this.photos.length >= 5) return;
-      const results = await this.pickImages(5 - this.photos.length);
+      const providers = await this.pickImages(5 - this.photos.length);
+      const attachments: typeof this.photos = [];
       let skipped = 0;
-      for (const result of results) {
+      for (const provider of providers) {
         try {
-          const image = await new Promise<UIImage>((resolve, reject) => {
-            result.itemProvider.loadObjectOfClassCompletionHandler(UIImage.class(), (object, error) => {
-              if (object) resolve(object as UIImage);
+          const data = await new Promise<NSData>((resolve, reject) => {
+            provider.loadDataRepresentationForTypeIdentifierCompletionHandler('public.image', (data, error) => {
+              if (data?.length) resolve(data);
               else reject(error);
             });
           });
-          await this.addPhoto(image);
+          const image = UIImage.imageWithData(data);
+          if (!image) throw new Error('Unable to decode the selected photo.');
+          attachments.push(await this.preparePhoto(image));
         } catch {
           skipped++;
         }
       }
+      this.photos = [...this.photos, ...attachments];
       if (skipped) {
         this.error = `${skipped} photo(s) could not be added. Choose images up to 10 MB each.`;
       }
     }, true);
   }
 
-  private async addPhoto(image: UIImage): Promise<void> {
-      const data = UIImageJPEGRepresentation(image, 0.9);
-      if (!data || data.length > 10_000_000) throw new Error('Choose a photo under 10 MB.');
-      const filePath = path.join(knownFolders.temp().path, `bug-photo-${Date.now()}.jpg`);
-      if (!data.writeToFileAtomically(filePath, true)) throw new Error('Unable to prepare this photo.');
-      try {
-        this.photos.push({ preview: new ImageSource(image), bytes: getFileAccess().readBufferSync(filePath) });
-      } finally {
-        await File.fromPath(filePath).remove();
-      }
+  private async preparePhoto(image: UIImage): Promise<ReportPhoto> {
+    const data = UIImageJPEGRepresentation(image, 0.9);
+    if (!data || data.length > 10_000_000) throw new Error('Choose a photo under 10 MB.');
+    const id = NSUUID.UUID().UUIDString;
+    const filePath = path.join(knownFolders.temp().path, `bug-photo-${id}.jpg`);
+    if (!data.writeToFileAtomically(filePath, true)) throw new Error('Unable to prepare this photo.');
+    try {
+      return { id, preview: ImageSource.fromDataSync(data), bytes: getFileAccess().readBufferSync(filePath) };
+    } finally {
+      await File.fromPath(filePath).remove();
+    }
   }
 
-  private pickImages(limit: number): Promise<PHPickerResult[]> {
+  private pickImages(limit: number): Promise<NSItemProvider[]> {
     if (!__IOS__ || typeof PHPickerViewController === 'undefined') {
       throw new Error('Photo attachments are unavailable on this device.');
     }
@@ -230,12 +244,12 @@ export class ReportBugComponent {
     return new Promise(resolve => {
       photoDelegateClass ??= (NSObject as any).extend({
         pickerDidFinishPicking(controller: PHPickerViewController, results: NSArray<PHPickerResult>) {
-          const selection = Array.from({ length: results.count }, (_, index) => results.objectAtIndex(index));
+          const selection = Array.from({ length: results.count }, (_, index) => results.objectAtIndex(index).itemProvider);
           controller.dismissViewControllerAnimatedCompletion(true, () => this.finish(selection));
         },
       }, { protocols: [PHPickerViewControllerDelegate], name: 'CCTecBugPhotoDelegate' });
       this.pickerDelegate = photoDelegateClass.new();
-      this.pickerDelegate.finish = (selection: PHPickerResult[]) => {
+      this.pickerDelegate.finish = (selection: NSItemProvider[]) => {
         this.pickerDelegate = undefined;
         resolve(selection.slice(0, limit));
       };
