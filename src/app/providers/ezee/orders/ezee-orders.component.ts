@@ -1,5 +1,6 @@
 import { ChangeDetectorRef, Component, Input, NO_ERRORS_SCHEMA, OnDestroy, OnInit, ViewContainerRef } from '@angular/core';
 import { ModalDialogService, NativeScriptCommonModule, RouterExtensions } from '@nativescript/angular';
+import { ReportBugComponent } from '../../../report-bug/report-bug.component';
 import { Application, Color, EventData, ObservableArray, Page, Screen, SegmentedBar, SegmentedBarItem, Utils, alert } from '@nativescript/core';
 import { NativeScriptUIListViewModule } from 'nativescript-ui-listview/angular';
 import { finalize, firstValueFrom, map, Subscription } from 'rxjs';
@@ -370,6 +371,11 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
         return;
       case 'Google Review QR':
         this.showGoogleReviewQr();
+        return;
+      case 'Report Bug':
+        void this.modalService.showModal(ReportBugComponent, {
+          viewContainerRef: this.vcRef, fullscreen: true, cancelable: false,
+        });
         return;
       case 'Log Out':
         this.configService.logout();

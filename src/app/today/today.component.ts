@@ -1,5 +1,6 @@
 import { ChangeDetectorRef, Component, NO_ERRORS_SCHEMA, OnInit, ViewContainerRef } from '@angular/core';
 import { ModalDialogService, NativeScriptCommonModule, RouterExtensions } from '@nativescript/angular';
+import { ReportBugComponent } from '../report-bug/report-bug.component';
 import { Application, Dialogs, ObservableArray, Screen, Utils } from '@nativescript/core';
 import { NativeScriptUIListViewModule } from 'nativescript-ui-listview/angular';
 import { MenuEvent } from '~/app/shared/components/menu-button/common';
@@ -919,6 +920,11 @@ export class TodayComponent implements OnInit {
         break;
       case 3:
         this.router.navigate(['/tabs', { outlets: { todayListTab: ['xm-pht-scans'] } }]);
+        break;
+      case 4:
+        void this.modalService.showModal(ReportBugComponent, {
+          viewContainerRef: this.vcRef, fullscreen: true, cancelable: false,
+        });
         break;
       case 5:
         this.configService.logout();
