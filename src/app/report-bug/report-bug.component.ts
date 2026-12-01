@@ -1,6 +1,6 @@
-import { ChangeDetectorRef, Component, NO_ERRORS_SCHEMA, ViewRef } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, NO_ERRORS_SCHEMA, ViewChild, ViewRef } from '@angular/core';
 import { ModalDialogParams, NativeScriptCommonModule } from '@nativescript/angular';
-import { Application, Device, File, ImageSource, knownFolders, path } from '@nativescript/core';
+import { Application, Device, EventData, File, GestureEventData, ImageSource, ScrollView, TextView, knownFolders, path } from '@nativescript/core';
 import { getFileAccess } from '@nativescript/core/file-system';
 import { VersionService } from '../shared/services/version.service';
 import { BugReport, BugReportsService } from './bug-reports.service';
@@ -19,7 +19,7 @@ interface ReportPhoto {
   schemas: [NO_ERRORS_SCHEMA],
   template: `
     <ModalStack dismissEnabled="false">
-      <GridLayout rows="auto,*" [class]="dark ? 'report dark' : 'report'">
+      <GridLayout rows="auto,*" [class]="dark ? 'report dark' : 'report'" (tap)="onFormTap($event)">
         <GridLayout columns="auto,*,auto" class="header">
           <Button *ngIf="view === 'new'" text="&#xf00d;" class="fas close-button" accessibilityLabel="Close Report Bug"
             verticalAlignment="center" [isEnabled]="!busy" (tap)="back()"></Button>
@@ -29,14 +29,14 @@ interface ReportPhoto {
           <Button col="2" *ngIf="view === 'new'" text="My Reports" class="secondary-button history-button"
             verticalAlignment="center" [isEnabled]="!busy" (tap)="history()"></Button>
         </GridLayout>
-        <ScrollView row="1">
+        <ScrollView row="1" (loaded)="onScrollLoaded($event)">
           <StackLayout padding="16">
             <ActivityIndicator *ngIf="busy && !pickingPhoto" [busy]="true" width="24" height="24"></ActivityIndicator>
             <Label [text]="error" *ngIf="error" class="notice" textWrap="true"></Label>
             <Label [text]="confirmation" *ngIf="confirmation && view === 'new'" class="notice" textWrap="true"></Label>
             <StackLayout *ngIf="view === 'new'">
               <Label text="What happened in CCTec?" class="title"></Label>
-              <TextView class="field" hint="Describe the issue" [text]="description"
+              <TextView #descriptionInput class="field" hint="Describe the issue" [text]="description"
                 (textChange)="description = $event.value" [isEnabled]="!busy" height="140"></TextView>
               <Label [text]="'Screenshots · ' + photos.length + '/5 attached · 10 MB each'" class="notice" textWrap="true"></Label>
               <StackLayout>
@@ -111,6 +111,26 @@ interface ReportPhoto {
   `],
 })
 export class ReportBugComponent {
+  @ViewChild('descriptionInput') private descriptionInput?: ElementRef<TextView>;
+
+  onFormTap(event: GestureEventData): void {
+    const input = this.descriptionInput?.nativeElement;
+    if (!__IOS__ || !input?.ios || !event.ios) {
+      return;
+    }
+    const field = input.ios as UITextView;
+    const point = (event.ios as UITapGestureRecognizer).locationInView(field);
+    if (!CGRectContainsPoint(field.bounds, point)) {
+      input.dismissSoftInput();
+    }
+  }
+
+  onScrollLoaded(event: EventData): void {
+    if (__IOS__) {
+      const scrollView = (event.object as ScrollView).ios as UIScrollView;
+      scrollView.keyboardDismissMode = UIScrollViewKeyboardDismissMode.OnDrag;
+    }
+  }
   readonly dark = Application.systemAppearance() === 'dark';
   view: 'new' | 'history' | 'detail' = 'new';
   description = '';
@@ -194,6 +214,7 @@ export class ReportBugComponent {
   }
 
   pick(): Promise<void> {
+    this.descriptionInput?.nativeElement.dismissSoftInput();
     return this.run(async () => {
       if (this.photos.length >= 5) return;
       const providers = await this.pickImages(5 - this.photos.length);
@@ -228,7 +249,13 @@ export class ReportBugComponent {
     const filePath = path.join(knownFolders.temp().path, `bug-photo-${id}.jpg`);
     if (!data.writeToFileAtomically(filePath, true)) throw new Error('Unable to prepare this photo.');
     try {
-      return { id, preview: ImageSource.fromDataSync(data), bytes: getFileAccess().readBufferSync(filePath) };
+      const buffer = getFileAccess().readBufferSync(filePath);
+      if (!buffer || buffer.byteLength !== data.length) {
+        throw new Error('Unable to read the prepared photo.');
+      }
+      const bytes = new ArrayBuffer(buffer.byteLength);
+      new Uint8Array(bytes).set(new Uint8Array(buffer));
+      return { id, preview: ImageSource.fromDataSync(data), bytes };
     } finally {
       await File.fromPath(filePath).remove();
     }

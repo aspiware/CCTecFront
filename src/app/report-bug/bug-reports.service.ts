@@ -41,13 +41,15 @@ export class BugReportsService {
     const boundary = `CCTecBug${Date.now()}-${Math.random().toString(36).slice(2)}`;
     const encoder = new TextEncoder();
     const chunks: Uint8Array[] = [];
-    for (const [key, value] of Object.entries(fields)) {
-      chunks.push(encoder.encode(`--${boundary}\r\nContent-Disposition: form-data; name="${key}"\r\n\r\n${value}\r\n`));
-    }
+    chunks.push(encoder.encode(`--${boundary}\r\nContent-Disposition: form-data; name="description"\r\n\r\n${fields.description}\r\n`));
     photos.forEach((photo, index) => {
+      const bytes = new Uint8Array(photo);
+      if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) {
+        throw new Error(`Photo ${index + 1} could not be prepared as JPEG. Remove it and attach it again.`);
+      }
       chunks.push(
         encoder.encode(`--${boundary}\r\nContent-Disposition: form-data; name="attachments"; filename="photo-${index + 1}.jpg"\r\nContent-Type: image/jpeg\r\n\r\n`),
-        new Uint8Array(photo),
+        bytes,
         encoder.encode('\r\n'),
       );
     });
