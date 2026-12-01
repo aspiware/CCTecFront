@@ -12,12 +12,16 @@
 }
 
 .close-button {
-  width: 44;
-  height: 44;
-  padding-top: 12;
-  margin-right: 8;
-  font-size: 18;
-  text-align: center;
+  width: 32;
+  height: 32;
+  margin: 0 16 0 0;
+  padding: 0;
+  border-width: 1;
+  border-color: #48484a;
+  border-radius: 16;
+  background-color: #2c2c2e;
+  color: #ffffff;
+  font-size: 13;
 }
 
 .scanner-title {

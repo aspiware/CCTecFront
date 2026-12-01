@@ -1,6 +1,7 @@
 import { ChangeDetectorRef, Component, NO_ERRORS_SCHEMA, OnDestroy } from '@angular/core';
 import { ModalDialogParams, NativeScriptCommonModule } from '@nativescript/angular';
 import { EventData } from '@nativescript/core';
+import { getBoolean, setBoolean } from '@nativescript/core/application-settings';
 import {
   BarcodeFormats,
   CameraPosition,
@@ -20,6 +21,7 @@ import { BarcodeResult } from '@nativescript/mlkit-barcode-scanning';
   styleUrl: './ezee-equipment-scanner.component.scss',
 })
 export class EzeeEquipmentScannerComponent implements OnDestroy {
+  private static readonly AUTO_SCAN_KEY = 'ezee.scanner.autoScanSerial';
   public readonly detectionType = DetectionType.Barcode;
   public readonly cameraPosition = CameraPosition.BACK;
   public readonly barcodeFormats = [BarcodeFormats.ALL];
@@ -27,7 +29,7 @@ export class EzeeEquipmentScannerComponent implements OnDestroy {
   public permissionError = '';
   public isTorchOn = false;
   public isScannerReady = false;
-  public autoFindEquipmentId = false;
+  public autoFindEquipmentId = getBoolean(EzeeEquipmentScannerComponent.AUTO_SCAN_KEY, false);
   public detectedCode = '';
   private scanner?: MLKitView;
   private hasResult = false;
@@ -90,7 +92,12 @@ export class EzeeEquipmentScannerComponent implements OnDestroy {
   }
 
   public onAutoFindEquipmentIdChanged(event: any): void {
-    this.autoFindEquipmentId = Boolean(event?.value ?? event?.object?.checked ?? false);
+    const checked = event?.value ?? event?.object?.checked;
+    if (typeof checked !== 'boolean' || checked === this.autoFindEquipmentId) {
+      return;
+    }
+    this.autoFindEquipmentId = checked;
+    setBoolean(EzeeEquipmentScannerComponent.AUTO_SCAN_KEY, checked);
     if (!this.autoFindEquipmentId) {
       this.detectedCode = '';
     }

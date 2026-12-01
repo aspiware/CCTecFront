@@ -1,7 +1,8 @@
 <ModalStack class="scanner-root">
   <GridLayout rows="auto,*" columns="*" class="scanner-page">
     <GridLayout row="0" columns="auto,*" class="scanner-header">
-      <Label col="0" text="&#xf00d;" class="fas close-button" (tap)="cancel()"></Label>
+      <Button col="0" text="&#xf00d;" class="fas close-button" accessibilityLabel="Close scanner"
+        verticalAlignment="center" (tap)="cancel()"></Button>
       <StackLayout col="1">
         <Label text="Scan Equipment" class="scanner-title"></Label>
         <Label [text]="'Point the camera at the Serial Number or Barcode'" class="scanner-subtitle"></Label>
