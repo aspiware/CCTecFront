@@ -30,9 +30,9 @@ export class EzeeSatelliteMapComponent implements OnInit, OnDestroy {
   public location?: Coordinate;
   public dropMarkers: DropMarker[] = [];
   private destroyed = false;
+  private hasLocationPermission = false;
   private isSelectingMarker = false;
   private map?: GoogleMap;
-  private locationMarker?: Marker;
   private routeLine?: Polyline;
   private readonly dropPoints: Partial<Record<DropMarkerType, Coordinate>> = {};
   private readonly nativeDropMarkers = new Map<DropMarkerType, Marker>();
@@ -49,7 +49,6 @@ export class EzeeSatelliteMapComponent implements OnInit, OnDestroy {
   public ngOnDestroy(): void {
     this.destroyed = true;
     this.map = undefined;
-    this.locationMarker = undefined;
     this.routeLine = undefined;
     this.nativeDropMarkers.clear();
   }
@@ -59,11 +58,15 @@ export class EzeeSatelliteMapComponent implements OnInit, OnDestroy {
   }
 
   public onMapReady({ map }: MapReadyEvent): void {
+    if (this.destroyed) {
+      return;
+    }
+
     this.map = map;
-    this.locationMarker = undefined;
     this.routeLine = undefined;
     this.nativeDropMarkers.clear();
     map.mapType = MapType.Hybrid;
+    this.enableDeviceLocation();
     this.centerOnDevice();
     this.updateDropRoute();
   }
@@ -103,6 +106,8 @@ export class EzeeSatelliteMapComponent implements OnInit, OnDestroy {
       if (this.destroyed) {
         return;
       }
+      this.hasLocationPermission = true;
+      this.enableDeviceLocation();
 
       let location: Coordinate;
       try {
@@ -141,15 +146,16 @@ export class EzeeSatelliteMapComponent implements OnInit, OnDestroy {
     return { lat: latitude, lng: longitude };
   }
 
+  private enableDeviceLocation(): void {
+    if (this.map && this.hasLocationPermission) {
+      this.map.myLocationEnabled = true;
+    }
+  }
+
   private centerOnDevice(): void {
     const { map, location } = this;
     if (!map || !location) {
       return;
-    }
-    if (this.locationMarker) {
-      this.locationMarker.position = location;
-    } else {
-      this.locationMarker = map.addMarker({ position: location, title: 'Current location', color: '#4285F4' });
     }
     map.moveCamera(CameraUpdate.fromCoordinate(location, 19));
   }
