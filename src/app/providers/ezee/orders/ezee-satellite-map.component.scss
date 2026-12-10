@@ -1,0 +1,36 @@
+.satellite-screen {
+  background-color: #1c1c1e;
+  color: #ffffff;
+}
+
+.ns-light .satellite-screen {
+  background-color: #f2f2f7;
+  color: #1c1c1e;
+}
+
+.satellite-header {
+  padding: 12 14;
+}
+
+.satellite-title {
+  font-size: 20;
+  font-weight: 700;
+}
+
+.close-button {
+  width: 36;
+  height: 36;
+  margin: 0 0 0 10;
+  border-radius: 18;
+  background-color: rgba(142, 142, 147, 0.18);
+}
+
+.location-status {
+  padding: 6 14;
+  font-size: 13;
+}
+
+.retry-button {
+  margin: 0 0 0 8;
+  padding: 0 8;
+}

@@ -1,7 +1,8 @@
-import { ChangeDetectorRef, Component, NO_ERRORS_SCHEMA, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, NO_ERRORS_SCHEMA, OnDestroy, OnInit, ViewContainerRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
   ModalDialogParams,
+  ModalDialogService,
   NativeScriptCommonModule,
   NativeScriptFormsModule,
 } from '@nativescript/angular';
@@ -15,6 +16,7 @@ import {
 import { EzeeOrdersService } from './ezee-orders.service';
 import { UsersService } from '../../../shared/services/users.service';
 import { QuantityStepperComponent } from '../../../shared/components/quantity-stepper/quantity-stepper.component';
+import { EzeeSatelliteMapComponent } from './ezee-satellite-map.component';
 
 @Component({
   standalone: true,
@@ -35,6 +37,7 @@ export class EzeeOspTicketComponent implements OnInit, OnDestroy {
   public preview = '';
   public isLoading = false;
   public errorMessage = '';
+  public isSatelliteMapOpen = false;
   private templateSubscription?: Subscription;
   private dismissKeyboardTimer?: ReturnType<typeof setTimeout>;
   private suppressDismissUntil = 0;
@@ -43,6 +46,8 @@ export class EzeeOspTicketComponent implements OnInit, OnDestroy {
     private modalParams: ModalDialogParams,
     private ordersService: EzeeOrdersService,
     private cdr: ChangeDetectorRef,
+    private modalService: ModalDialogService,
+    private viewContainerRef: ViewContainerRef,
     usersService: UsersService,
   ) {
     this.order = this.modalParams.context?.order || ({} as EzeeOrderListItem);
@@ -83,6 +88,34 @@ export class EzeeOspTicketComponent implements OnInit, OnDestroy {
 
   public close(): void {
     this.modalParams.closeCallback();
+  }
+
+  public async openSatelliteMap(): Promise<void> {
+    if (!this.isTdf || this.isSatelliteMapOpen) {
+      return;
+    }
+
+    this.dismissKeyboard();
+    this.isSatelliteMapOpen = true;
+    try {
+      await this.modalService.showModal(EzeeSatelliteMapComponent, {
+        viewContainerRef: this.viewContainerRef,
+        animated: true,
+        fullscreen: true,
+        stretched: true,
+        cancelable: true,
+        ios: isIOS ? { presentationStyle: UIModalPresentationStyle.FullScreen } : undefined,
+      });
+    } catch {
+      await alert({
+        title: 'Satellite Map',
+        message: 'Unable to open the satellite map.',
+        okButtonText: 'OK',
+      });
+    } finally {
+      this.isSatelliteMapOpen = false;
+      this.cdr.markForCheck();
+    }
   }
 
   public retry(): void {

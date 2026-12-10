@@ -1,0 +1,18 @@
+<GridLayout rows="auto,auto,*" class="satellite-screen">
+  <GridLayout row="0" columns="*,auto" class="satellite-header">
+    <Label text="Satellite Map" class="satellite-title" verticalAlignment="middle"></Label>
+    <Button col="1" text="&#xf00d;" class="fas close-button" accessibilityLabel="Close Satellite Map"
+      (tap)="close()"></Button>
+  </GridLayout>
+
+  <GridLayout row="1" columns="*,auto" *ngIf="isLocating || locationError" class="location-status">
+    <Label col="0" [text]="isLocating ? 'Finding your location…' : locationError"
+      textWrap="true" verticalAlignment="middle"></Label>
+    <Button col="1" *ngIf="locationError" text="Retry" class="retry-button"
+      (tap)="locateDevice()"></Button>
+  </GridLayout>
+
+  <MapView row="2"
+    [lat]="location?.lat ?? 0" [lng]="location?.lng ?? 0" [zoom]="location ? 19 : 2"
+    (ready)="onMapReady($event)"></MapView>
+</GridLayout>
