@@ -226,7 +226,7 @@ export class EzeeOrdersService {
 
   public updateOrder(
     number: string,
-    updates: { charges?: EzeeOrderChargeUpdate[]; notes?: string | null }
+    updates: { charges?: EzeeOrderChargeUpdate[]; notes?: string | null; baseWorkType?: string }
   ): Observable<any> {
     const token = getString('token', '');
     const headers = new HttpHeaders({

@@ -17,6 +17,10 @@ interface EditableCharge {
   unitPrice: number;
 }
 
+interface WorkTypeOption extends MenuButtonAction {
+  code: string;
+}
+
 @Component({
   standalone: true,
   selector: 'app-ezee-edit-order',
@@ -34,7 +38,7 @@ export class EzeeEditOrderComponent implements OnInit, OnDestroy {
   public optionsError = '';
   public noteText = '';
   public canEditNotes = false;
-  public workTypeOptions: MenuButtonAction[] = [];
+  public workTypeOptions: WorkTypeOption[] = [];
   public workTypeLabel = '';
   public workTypeStatus = '';
   public isLoadingWorkTypes = false;
@@ -44,7 +48,8 @@ export class EzeeEditOrderComponent implements OnInit, OnDestroy {
   @ViewChild('notesInput') private notesInput?: ElementRef<TextView>;
   private notesScrollTimer?: ReturnType<typeof setTimeout>;
   private workTypesRequest?: Subscription;
-  private originalWorkTypeLabel = '';
+  private originalWorkTypeCode?: string;
+  private selectedWorkTypeCode?: string;
   private savedNote = '';
   private readonly originalCharges: string;
   public mainMenu: Item = {
@@ -71,9 +76,8 @@ export class EzeeEditOrderComponent implements OnInit, OnDestroy {
     private payRateService: EzeePayRateService
   ) {
     this.order = this.modalParams.context;
-    this.originalWorkTypeLabel = this.order?.pricing?.base?.description
+    this.workTypeLabel = this.order?.pricing?.base?.description
       || this.order?.workTypeDescription || this.order?.workType || '';
-    this.workTypeLabel = this.originalWorkTypeLabel;
     this.charges = this.buildCharges(this.order?.pricing?.extras || []);
     this.originalCharges = JSON.stringify(this.getChargeUpdates());
     this.syncChargeRows();
@@ -111,7 +115,11 @@ export class EzeeEditOrderComponent implements OnInit, OnDestroy {
     if (selected && !this.isLoading) {
       Utils.dismissKeyboard();
       this.workTypeLabel = selected.name;
-      this.workTypeStatus = selected.name === this.originalWorkTypeLabel ? '' : 'Preview only';
+      this.selectedWorkTypeCode = selected.code;
+      this.workTypeOptions = this.workTypeOptions.map((option, index) => ({
+        ...option,
+        checked: index === event.index,
+      }));
       this.cdr.detectChanges();
     }
   }
@@ -170,8 +178,10 @@ export class EzeeEditOrderComponent implements OnInit, OnDestroy {
     const notes = this.noteText.trim();
     const chargesChanged = JSON.stringify(charges) !== this.originalCharges;
     const notesChanged = this.canEditNotes && notes !== this.savedNote;
+    const baseWorkType = this.selectedWorkTypeCode === this.originalWorkTypeCode
+      ? undefined : this.selectedWorkTypeCode;
 
-    if (!chargesChanged && !notesChanged) {
+    if (!chargesChanged && !notesChanged && !baseWorkType) {
       this.modalParams.closeCallback();
       return;
     }
@@ -180,13 +190,21 @@ export class EzeeEditOrderComponent implements OnInit, OnDestroy {
     Utils.dismissKeyboard();
     this.cdr.detectChanges();
     const fallbackMessage = 'Unable to save order changes.';
+    let updatedTotal: number | undefined;
     try {
       const response = await firstValueFrom(this.ordersService.updateOrder(this.order.number, {
         ...(chargesChanged && { charges }),
         ...(notesChanged && { notes: notes || null }),
+        ...(baseWorkType && { baseWorkType }),
       }));
       if (response?.error) {
         throw new Error(response.message || fallbackMessage);
+      }
+      if (baseWorkType && response?.data?.pricing?.base?.workType !== baseWorkType) {
+        throw new Error('The server did not confirm the base work type change.');
+      }
+      if (baseWorkType) {
+        updatedTotal = response.data.pricing.total;
       }
     } catch (error) {
       this.isLoading = false;
@@ -200,7 +218,10 @@ export class EzeeEditOrderComponent implements OnInit, OnDestroy {
     }
 
     this.isLoading = false;
-    this.modalParams.closeCallback({ previousTotal: chargesChanged ? previousTotal : undefined });
+    this.modalParams.closeCallback({
+      previousTotal: chargesChanged || baseWorkType ? previousTotal : undefined,
+      updatedTotal,
+    });
   }
 
   private getChargeUpdates(): EzeeOrderChargeUpdate[] {
@@ -214,18 +235,25 @@ export class EzeeEditOrderComponent implements OnInit, OnDestroy {
     this.isLoadingWorkTypes = true;
     this.workTypesRequest = this.payRateService.getPayRates().subscribe({
       next: (response) => {
-        const baseWorkTypes = (response?.data?.rates ?? []).filter(
+        const rates = response?.error ? [] : response?.data?.rates ?? [];
+        const baseWorkTypes = rates.filter(
           (rate) => rate.category === 'base' && rate.selectionMode === 'automatic'
         );
-        const basePayCode = this.order?.pricing?.base?.code;
+        const base = this.order?.pricing?.base;
         const current = baseWorkTypes.find((rate) =>
-          basePayCode ? rate.payCode === basePayCode : rate.code === this.order?.workType
+          base?.workType ? rate.code === base.workType
+            : base ? rate.payCode === base.code : rate.code === this.order?.workType
         );
         if (current) {
-          this.originalWorkTypeLabel = current.name;
+          this.originalWorkTypeCode = base ? current.code : undefined;
           this.workTypeLabel = current.name;
         }
-        this.workTypeOptions = baseWorkTypes.map(({ name }) => ({ name }));
+        this.workTypeOptions = baseWorkTypes.map((rate) => ({
+          code: rate.code,
+          name: rate.name,
+          toggle: true,
+          checked: rate === current,
+        }));
         this.workTypeStatus = response?.error
           ? response.message || 'Unable to load work types.'
           : this.workTypeOptions.length ? '' : 'No base work types available.';

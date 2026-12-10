@@ -1210,12 +1210,9 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
       if (result) {
         this.reloadOrders((success) => {
           const refreshedOrder = this.allOrders.find((item) => item.number === order.number);
-          const refreshedTotal = Number(refreshedOrder?.pricing?.total);
-          const priceDelta = refreshedTotal - Number(result.previousTotal);
+          const updatedTotal = result.updatedTotal ?? (success ? refreshedOrder?.pricing?.total : undefined);
+          const priceDelta = Number(updatedTotal) - Number(result.previousTotal);
           if (
-            success &&
-            refreshedOrder &&
-            Number.isFinite(refreshedTotal) &&
             Number.isFinite(priceDelta) &&
             priceDelta !== 0
           ) {

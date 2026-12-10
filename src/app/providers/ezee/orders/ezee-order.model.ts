@@ -23,6 +23,7 @@ export interface EzeePricingItem {
   unitPrice: number;
   total: number;
   source: string;
+  workType?: string;
 }
 
 export interface EzeeOrderPricing {
