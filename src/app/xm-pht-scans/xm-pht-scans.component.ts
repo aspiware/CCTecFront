@@ -17,6 +17,7 @@ import { firstValueFrom } from 'rxjs';
 import { TodayService } from '../today/today.service';
 import { ConfigService } from '../shared/services/config.service';
 import { UsersService } from '../shared/services/users.service';
+import { distanceInFeet } from '../shared/utils/map-distance';
 
 @Component({
   standalone: true,
@@ -665,35 +666,8 @@ export class XmPhtScansComponent implements OnInit, OnDestroy {
       return;
     }
 
-    this.tapGroundBlockDistanceFeet = this.calculateDistanceInFeet(
-      tapMarker.lat,
-      tapMarker.lng,
-      groundBlockMarker.lat,
-      groundBlockMarker.lng
-    );
+    this.tapGroundBlockDistanceFeet = distanceInFeet(tapMarker, groundBlockMarker);
     this.tapGroundBlockDistanceText = this.formatDistanceLabel(this.tapGroundBlockDistanceFeet);
-  }
-
-  private calculateDistanceInFeet(
-    startLat: number,
-    startLng: number,
-    endLat: number,
-    endLng: number
-  ): number {
-    const toRadians = (value: number) => (value * Math.PI) / 180;
-    const earthRadiusMeters = 6371000;
-    const deltaLat = toRadians(endLat - startLat);
-    const deltaLng = toRadians(endLng - startLng);
-    const originLat = toRadians(startLat);
-    const targetLat = toRadians(endLat);
-
-    const a =
-      Math.sin(deltaLat / 2) ** 2 +
-      Math.cos(originLat) * Math.cos(targetLat) * Math.sin(deltaLng / 2) ** 2;
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    const meters = earthRadiusMeters * c;
-
-    return meters * 3.28084;
   }
 
   private formatDistanceLabel(distanceFeet: number): string {

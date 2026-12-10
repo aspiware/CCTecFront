@@ -1,4 +1,4 @@
-<GridLayout rows="auto,auto,*" class="satellite-screen">
+<GridLayout rows="auto,auto,*,auto" class="satellite-screen">
   <GridLayout row="0" columns="*,auto" class="satellite-header">
     <Label text="Satellite Map" class="satellite-title" verticalAlignment="middle"></Label>
     <Button col="1" text="&#xf00d;" class="fas close-button" accessibilityLabel="Close Satellite Map"
@@ -14,5 +14,16 @@
 
   <MapView row="2"
     [lat]="location?.lat ?? 0" [lng]="location?.lng ?? 0" [zoom]="location ? 19 : 2"
-    (ready)="onMapReady($event)"></MapView>
+    (ready)="onMapReady($event)" (mapTap)="onMapTap($event)"></MapView>
+
+  <StackLayout row="3" class="drop-summary">
+    <Label *ngIf="!dropMarkers.length" text="Tap the map to place a marker." class="drop-hint"></Label>
+    <Label *ngIf="dropMarkers.length && dropMarkers[0].type !== 'terminal'"
+      text="Place the Terminal to measure the route." class="drop-hint"></Label>
+    <GridLayout *ngFor="let marker of dropMarkers" columns="auto,*,auto" class="drop-summary-row">
+      <Label col="0" class="drop-marker-dot" [backgroundColor]="marker.color" verticalAlignment="middle"></Label>
+      <Label col="1" [text]="marker.label" class="drop-marker-label"></Label>
+      <Label col="2" [text]="marker.measurement" class="drop-measurement"></Label>
+    </GridLayout>
+  </StackLayout>
 </GridLayout>

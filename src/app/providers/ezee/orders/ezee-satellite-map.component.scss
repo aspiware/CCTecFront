@@ -34,3 +34,29 @@
   margin: 0 0 0 8;
   padding: 0 8;
 }
+
+.drop-summary {
+  padding: 8 14;
+}
+
+.drop-summary-row {
+  padding: 4 0;
+}
+
+.drop-marker-dot {
+  width: 10;
+  height: 10;
+  margin-right: 8;
+  border-radius: 5;
+}
+
+.drop-hint,
+.drop-marker-label,
+.drop-measurement {
+  font-size: 13;
+}
+
+.drop-measurement {
+  margin-left: 8;
+  font-weight: 600;
+}

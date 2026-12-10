@@ -1,9 +1,19 @@
 import { ChangeDetectorRef, Component, NO_ERRORS_SCHEMA, OnDestroy, OnInit } from '@angular/core';
 import { ModalDialogParams, NativeScriptCommonModule } from '@nativescript/angular';
-import { CoreTypes } from '@nativescript/core';
+import { CoreTypes, Dialogs } from '@nativescript/core';
 import { enableLocationRequest, getCurrentLocation } from '@nativescript/geolocation';
-import { CameraUpdate, Coordinate, GoogleMap, MapReadyEvent, MapType, Marker } from '@nativescript/google-maps';
+import { CameraUpdate, Coordinate, GoogleMap, MapReadyEvent, MapTapEvent, MapType, Marker, Polyline } from '@nativescript/google-maps';
 import { GoogleMapsModule } from '@nativescript/google-maps/angular';
+import { distanceInFeet } from '../../../shared/utils/map-distance';
+
+const DROP_MARKERS = [
+  { type: 'terminal', label: 'Terminal', color: '#F6B541' },
+  { type: 'flowerPot', label: 'Flower pot', color: '#A26DE8' },
+  { type: 'nid', label: 'NID', color: '#E5484D' },
+] as const;
+
+type DropMarkerType = (typeof DROP_MARKERS)[number]['type'];
+type DropMarker = (typeof DROP_MARKERS)[number] & { position: Coordinate; measurement: string };
 
 @Component({
   standalone: true,
@@ -17,9 +27,14 @@ export class EzeeSatelliteMapComponent implements OnInit, OnDestroy {
   public isLocating = false;
   public locationError = '';
   public location?: Coordinate;
+  public dropMarkers: DropMarker[] = [];
   private destroyed = false;
+  private isSelectingMarker = false;
   private map?: GoogleMap;
-  private marker?: Marker;
+  private locationMarker?: Marker;
+  private routeLine?: Polyline;
+  private readonly dropPoints: Partial<Record<DropMarkerType, Coordinate>> = {};
+  private readonly nativeDropMarkers = new Map<DropMarkerType, Marker>();
 
   public constructor(
     private modalParams: ModalDialogParams,
@@ -33,7 +48,9 @@ export class EzeeSatelliteMapComponent implements OnInit, OnDestroy {
   public ngOnDestroy(): void {
     this.destroyed = true;
     this.map = undefined;
-    this.marker = undefined;
+    this.locationMarker = undefined;
+    this.routeLine = undefined;
+    this.nativeDropMarkers.clear();
   }
 
   public close(): void {
@@ -42,9 +59,36 @@ export class EzeeSatelliteMapComponent implements OnInit, OnDestroy {
 
   public onMapReady({ map }: MapReadyEvent): void {
     this.map = map;
-    this.marker = undefined;
+    this.locationMarker = undefined;
+    this.routeLine = undefined;
+    this.nativeDropMarkers.clear();
     map.mapType = MapType.Hybrid;
     this.centerOnDevice();
+    this.updateDropRoute();
+  }
+
+  public async onMapTap({ coordinate }: MapTapEvent): Promise<void> {
+    if (this.isSelectingMarker || this.destroyed) {
+      return;
+    }
+
+    this.isSelectingMarker = true;
+    try {
+      const selection = await Dialogs.action({
+        title: 'Place a marker',
+        cancelButtonText: 'Cancel',
+        actions: DROP_MARKERS.map(({ label }) => label),
+      });
+      const marker = DROP_MARKERS.find(({ label }) => label === selection);
+      if (marker && !this.destroyed) {
+        this.dropPoints[marker.type] = coordinate;
+        this.updateDropRoute();
+        this.nativeDropMarkers.get(marker.type)?.showInfoWindow();
+        this.cdr.markForCheck();
+      }
+    } finally {
+      this.isSelectingMarker = false;
+    }
   }
 
   public async locateDevice(): Promise<void> {
@@ -102,11 +146,52 @@ export class EzeeSatelliteMapComponent implements OnInit, OnDestroy {
     if (!map || !location) {
       return;
     }
-    if (this.marker) {
-      this.marker.position = location;
+    if (this.locationMarker) {
+      this.locationMarker.position = location;
     } else {
-      this.marker = map.addMarker({ position: location, title: 'Current location' });
+      this.locationMarker = map.addMarker({ position: location, title: 'Current location', color: '#4285F4' });
     }
     map.moveCamera(CameraUpdate.fromCoordinate(location, 19));
+  }
+
+  private updateDropRoute(): void {
+    const map = this.map;
+    const { terminal, flowerPot, nid } = this.dropPoints;
+    const flowerPotDistance = terminal && flowerPot ? distanceInFeet(terminal, flowerPot) : undefined;
+    const totalDistance = terminal && nid
+      ? (flowerPotDistance ?? 0) + distanceInFeet(flowerPot ?? terminal, nid)
+      : undefined;
+    const measurements = {
+      terminal: '',
+      flowerPot: flowerPotDistance === undefined ? '' : `${Math.round(flowerPotDistance)} ft from Terminal`,
+      nid: totalDistance === undefined ? '' : `${Math.round(totalDistance)} ft total`,
+    };
+
+    this.dropMarkers = DROP_MARKERS.flatMap((marker) => {
+      const position = this.dropPoints[marker.type];
+      return position ? [{ ...marker, position, measurement: measurements[marker.type] }] : [];
+    });
+    if (!map) {
+      return;
+    }
+
+    for (const { type, label, color, position, measurement } of this.dropMarkers) {
+      const marker = this.nativeDropMarkers.get(type);
+      if (marker) {
+        marker.position = position;
+        marker.snippet = measurement;
+      } else {
+        this.nativeDropMarkers.set(type, map.addMarker({ title: label, snippet: measurement, color, position }));
+      }
+    }
+
+    const points = this.dropMarkers.map(({ position }) => position);
+    if (terminal && points.length > 1) {
+      if (this.routeLine) {
+        this.routeLine.points = points;
+      } else {
+        this.routeLine = map.addPolyline({ points, width: 4, color: '#47D7FF', geodesic: true });
+      }
+    }
   }
 }
