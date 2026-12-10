@@ -14,6 +14,7 @@
 
   <MapView row="2"
     [lat]="location?.lat ?? 0" [lng]="location?.lng ?? 0" [zoom]="location ? 19 : 2"
+    [preventDefaultMarkerTapBehavior]="true"
     (ready)="onMapReady($event)" (mapTap)="onMapTap($event)"></MapView>
 
   <StackLayout row="3" class="drop-summary">

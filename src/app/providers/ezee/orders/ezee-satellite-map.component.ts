@@ -5,6 +5,7 @@ import { enableLocationRequest, getCurrentLocation } from '@nativescript/geoloca
 import { CameraUpdate, Coordinate, GoogleMap, MapReadyEvent, MapTapEvent, MapType, Marker, Polyline } from '@nativescript/google-maps';
 import { GoogleMapsModule } from '@nativescript/google-maps/angular';
 import { distanceInFeet } from '../../../shared/utils/map-distance';
+import { createDropMarkerIcon } from './ezee-drop-marker-icon';
 
 const DROP_MARKERS = [
   { type: 'terminal', label: 'Terminal', color: '#F6B541' },
@@ -83,7 +84,6 @@ export class EzeeSatelliteMapComponent implements OnInit, OnDestroy {
       if (marker && !this.destroyed) {
         this.dropPoints[marker.type] = coordinate;
         this.updateDropRoute();
-        this.nativeDropMarkers.get(marker.type)?.showInfoWindow();
         this.cdr.markForCheck();
       }
     } finally {
@@ -179,9 +179,19 @@ export class EzeeSatelliteMapComponent implements OnInit, OnDestroy {
       const marker = this.nativeDropMarkers.get(type);
       if (marker) {
         marker.position = position;
-        marker.snippet = measurement;
+        if ((marker.snippet ?? '') !== measurement) {
+          marker.icon = createDropMarkerIcon(label, measurement, color);
+          marker.snippet = measurement;
+        }
       } else {
-        this.nativeDropMarkers.set(type, map.addMarker({ title: label, snippet: measurement, color, position }));
+        this.nativeDropMarkers.set(type, map.addMarker({
+          title: label,
+          snippet: measurement,
+          icon: createDropMarkerIcon(label, measurement, color),
+          position,
+          anchorU: 0.5,
+          anchorV: 1,
+        }));
       }
     }
 
