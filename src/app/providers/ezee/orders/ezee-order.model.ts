@@ -182,10 +182,12 @@ export interface EzeeChargeOption {
 
 export interface EzeeChargeOptionsResponse {
   statusCode: number;
+  error?: boolean;
   data: {
     number: string;
     date: string;
     options: EzeeChargeOption[];
+    notes?: string | null;
   };
 }
 

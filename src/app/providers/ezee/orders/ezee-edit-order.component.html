@@ -1,4 +1,4 @@
-<ModalStack dismissEnabled="true" class="modal-root">
+<ModalStack [dismissEnabled]="!isLoading" class="modal-root">
   <GridLayout rows="*" columns="*">
     <StackLayout row="0" col="0" class="backdrop" (tap)="closeModal()"></StackLayout>
 
@@ -19,8 +19,9 @@
         </StackLayout>
       </GridLayout>
 
-      <ScrollView row="1" class="form-scroll form-scroll-custom">
-        <StackLayout class="content">
+      <ScrollView #bodyScroll row="1" class="form-scroll form-scroll-custom" (layoutChanged)="scrollToNotes()">
+        <StackLayout #bodyContent class="content" [class.content-notes-focused]="isNotesFocused"
+          (layoutChanged)="scrollToNotes()">
           <Label [text]="'Order #' + order.number" class="section-title"></Label>
 
           <ActivityIndicator
@@ -64,6 +65,21 @@
               class="tv-boxes-stepper">
             </app-quantity-stepper>
           </GridLayout>
+
+          <TextView
+            #notesInput
+            hint="Local order note (optional)"
+            accessibilityLabel="Local order note"
+            [text]="noteText"
+            [editable]="canEditNotes && !isLoading"
+            [visibility]="canEditNotes ? 'visible' : 'collapse'"
+            maxLength="5000"
+            (textChange)="noteText = $event.value || ''"
+            (focus)="onNotesFocus()"
+            (blur)="isNotesFocused = false"
+            marginTop="14"
+            class="notes-input">
+          </TextView>
         </StackLayout>
       </ScrollView>
     </GridLayout>

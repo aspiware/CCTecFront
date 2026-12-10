@@ -224,7 +224,10 @@ export class EzeeOrdersService {
     ).pipe(timeout(20000));
   }
 
-  public updateCharges(number: string, charges: EzeeOrderChargeUpdate[]): Observable<any> {
+  public updateOrder(
+    number: string,
+    updates: { charges?: EzeeOrderChargeUpdate[]; notes?: string | null }
+  ): Observable<any> {
     const token = getString('token', '');
     const headers = new HttpHeaders({
       Authorization: `Bearer ${token}`,
@@ -232,12 +235,12 @@ export class EzeeOrdersService {
 
     return this.httpClient.patch<any>(
       `${this.configService.getUrlBase()}/ezee-fiber/orders/${encodeURIComponent(number)}/charges`,
-      { charges },
+      updates,
       { headers }
     ).pipe(
       timeout(20000),
       tap((response) => {
-        if (!response?.error) {
+        if (!response?.error && updates.charges !== undefined) {
           this.chargesChangedSubject.next();
         }
       })

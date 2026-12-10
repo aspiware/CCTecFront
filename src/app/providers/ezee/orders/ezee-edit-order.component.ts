@@ -1,10 +1,11 @@
-import { ChangeDetectorRef, Component, NO_ERRORS_SCHEMA, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, NO_ERRORS_SCHEMA, OnInit, ViewChild } from '@angular/core';
 import { ModalDialogParams, NativeScriptCommonModule } from '@nativescript/angular';
-import { Dialogs } from '@nativescript/core';
+import { Dialogs, ScrollView, StackLayout, TextView, Utils } from '@nativescript/core';
+import { firstValueFrom } from 'rxjs';
 import { QuantityStepperComponent } from '../../../shared/components/quantity-stepper/quantity-stepper.component';
 import { Item } from '../../../shared/components/menu-button/item';
 import { MenuEvent } from '../../../shared/components/menu-button';
-import { EzeeOrderListItem, EzeePricingItem } from './ezee-order.model';
+import { EzeeOrderChargeUpdate, EzeeOrderListItem, EzeePricingItem } from './ezee-order.model';
 import { EzeeOrdersService } from './ezee-orders.service';
 
 interface EditableCharge {
@@ -29,6 +30,14 @@ export class EzeeEditOrderComponent implements OnInit {
   public isLoading = false;
   public isLoadingOptions = false;
   public optionsError = '';
+  public noteText = '';
+  public canEditNotes = false;
+  public isNotesFocused = false;
+  @ViewChild('bodyScroll') private bodyScroll?: ElementRef<ScrollView>;
+  @ViewChild('bodyContent') private bodyContent?: ElementRef<StackLayout>;
+  @ViewChild('notesInput') private notesInput?: ElementRef<TextView>;
+  private savedNote = '';
+  private readonly originalCharges: string;
   public mainMenu: Item = {
     name: 'Main Menu',
     options: [
@@ -53,6 +62,7 @@ export class EzeeEditOrderComponent implements OnInit {
   ) {
     this.order = this.modalParams.context;
     this.charges = this.buildCharges(this.order?.pricing?.extras || []);
+    this.originalCharges = JSON.stringify(this.getChargeUpdates());
     this.syncChargeRows();
   }
 
@@ -83,33 +93,73 @@ export class EzeeEditOrderComponent implements OnInit {
     }
   }
 
-  private saveChanges(): void {
+  public onNotesFocus(): void {
+    this.isNotesFocused = true;
+    this.scrollToNotes();
+  }
+
+  public scrollToNotes(): void {
+    const scroll = this.bodyScroll?.nativeElement;
+    const content = this.bodyContent?.nativeElement;
+    if (!this.isNotesFocused || !scroll || !content) {
+      return;
+    }
+
+    const position = this.notesInput?.nativeElement.getLocationRelativeTo(content);
+    if (position) {
+      const offset = Math.max(0, Math.min(position.y - 12, scroll.scrollableHeight));
+      scroll.scrollToVerticalOffset(offset, false);
+    }
+  }
+
+  private async saveChanges(): Promise<void> {
     if (this.isLoading || this.isLoadingOptions || !this.order?.number) {
       return;
     }
 
     const previousTotal = Number(this.order?.pricing?.total || 0);
-    const charges = this.charges
-      .filter((charge) => charge.quantity > 0)
-      .map((charge) => ({ code: charge.code, quantity: charge.quantity }));
+    const charges = this.getChargeUpdates();
+    const notes = this.noteText.trim();
+    const chargesChanged = JSON.stringify(charges) !== this.originalCharges;
+    const notesChanged = this.canEditNotes && notes !== this.savedNote;
+
+    if (!chargesChanged && !notesChanged) {
+      this.modalParams.closeCallback();
+      return;
+    }
 
     this.isLoading = true;
+    Utils.dismissKeyboard();
     this.cdr.detectChanges();
-    this.ordersService.updateCharges(this.order.number, charges).subscribe({
-      next: () => {
-        this.isLoading = false;
-        this.modalParams.closeCallback({ previousTotal });
-      },
-      error: async (error) => {
-        this.isLoading = false;
-        this.cdr.detectChanges();
-        await Dialogs.alert({
-          title: 'Edit Order',
-          message: String(error?.error?.message || error?.message || 'Unable to save order charges.'),
-          okButtonText: 'OK',
-        });
-      },
-    });
+    const fallbackMessage = 'Unable to save order changes.';
+    try {
+      const response = await firstValueFrom(this.ordersService.updateOrder(this.order.number, {
+        ...(chargesChanged && { charges }),
+        ...(notesChanged && { notes: notes || null }),
+      }));
+      if (response?.error) {
+        throw new Error(response.message || fallbackMessage);
+      }
+    } catch (error) {
+      this.isLoading = false;
+      this.cdr.detectChanges();
+      await Dialogs.alert({
+        title: 'Edit Order',
+        message: String(error?.error?.message || error?.message || fallbackMessage),
+        okButtonText: 'OK',
+      });
+      return;
+    }
+
+    this.isLoading = false;
+    this.modalParams.closeCallback({ previousTotal: chargesChanged ? previousTotal : undefined });
+  }
+
+  private getChargeUpdates(): EzeeOrderChargeUpdate[] {
+    return this.charges
+      .filter((charge) => charge.quantity > 0)
+      .map((charge) => ({ code: charge.code, quantity: charge.quantity }))
+      .sort((left, right) => left.code.localeCompare(right.code));
   }
 
   private loadChargeOptions(): void {
@@ -122,6 +172,12 @@ export class EzeeEditOrderComponent implements OnInit {
     this.ordersService.getChargeOptions(this.order.number).subscribe({
       next: (response) => {
         this.mergeChargeOptions(this.extractChargeOptions(response));
+        const notes = response?.data?.notes;
+        if (!response?.error && (typeof notes === 'string' || notes === null)) {
+          this.noteText = notes ?? '';
+          this.savedNote = this.noteText.trim();
+          this.canEditNotes = true;
+        }
         this.isLoadingOptions = false;
         this.cdr.detectChanges();
       },
