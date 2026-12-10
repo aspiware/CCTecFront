@@ -1,6 +1,7 @@
-import { ChangeDetectorRef, Component, ElementRef, NO_ERRORS_SCHEMA, OnInit, ViewChild } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, NO_ERRORS_SCHEMA, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { ModalDialogParams, NativeScriptCommonModule } from '@nativescript/angular';
-import { Dialogs, ScrollView, StackLayout, TextView, Utils } from '@nativescript/core';
+import { Dialogs, ScrollView, StackLayout, TextView, Utils, isIOS } from '@nativescript/core';
+import { clearTimeout, setTimeout } from '@nativescript/core/timer';
 import { firstValueFrom } from 'rxjs';
 import { QuantityStepperComponent } from '../../../shared/components/quantity-stepper/quantity-stepper.component';
 import { Item } from '../../../shared/components/menu-button/item';
@@ -23,7 +24,7 @@ interface EditableCharge {
   templateUrl: './ezee-edit-order.component.html',
   styleUrl: '../../../edit-job/edit-job.component.scss',
 })
-export class EzeeEditOrderComponent implements OnInit {
+export class EzeeEditOrderComponent implements OnInit, OnDestroy {
   public readonly order: EzeeOrderListItem;
   public readonly charges: EditableCharge[];
   public chargeRows: EditableCharge[][] = [];
@@ -32,10 +33,11 @@ export class EzeeEditOrderComponent implements OnInit {
   public optionsError = '';
   public noteText = '';
   public canEditNotes = false;
-  public isNotesFocused = false;
+  public notesBottomPadding = 12;
   @ViewChild('bodyScroll') private bodyScroll?: ElementRef<ScrollView>;
   @ViewChild('bodyContent') private bodyContent?: ElementRef<StackLayout>;
   @ViewChild('notesInput') private notesInput?: ElementRef<TextView>;
+  private notesScrollTimer?: ReturnType<typeof setTimeout>;
   private savedNote = '';
   private readonly originalCharges: string;
   public mainMenu: Item = {
@@ -70,6 +72,10 @@ export class EzeeEditOrderComponent implements OnInit {
     this.loadChargeOptions();
   }
 
+  public ngOnDestroy(): void {
+    this.cancelNotesScroll();
+  }
+
   public get totalPrice(): number {
     const baseTotal = Number(this.order?.pricing?.base?.total || 0);
     return this.charges.reduce((total, charge) => {
@@ -94,21 +100,40 @@ export class EzeeEditOrderComponent implements OnInit {
   }
 
   public onNotesFocus(): void {
-    this.isNotesFocused = true;
-    this.scrollToNotes();
+    this.notesBottomPadding = isIOS ? 280 : 12;
+    this.cdr.detectChanges();
+    this.cancelNotesScroll();
+    this.notesScrollTimer = setTimeout(() => {
+      this.notesScrollTimer = undefined;
+      this.scrollToNotes();
+    }, 260);
   }
 
-  public scrollToNotes(): void {
+  public onNotesBlur(): void {
+    this.cancelNotesScroll();
+    this.notesBottomPadding = 12;
+    this.cdr.detectChanges();
+  }
+
+  private cancelNotesScroll(): void {
+    if (this.notesScrollTimer !== undefined) {
+      clearTimeout(this.notesScrollTimer);
+      this.notesScrollTimer = undefined;
+    }
+  }
+
+  private scrollToNotes(): void {
     const scroll = this.bodyScroll?.nativeElement;
-    const content = this.bodyContent?.nativeElement;
-    if (!this.isNotesFocused || !scroll || !content) {
+    if (!scroll) {
       return;
     }
 
-    const position = this.notesInput?.nativeElement.getLocationRelativeTo(content);
-    if (position) {
-      const offset = Math.max(0, Math.min(position.y - 12, scroll.scrollableHeight));
-      scroll.scrollToVerticalOffset(offset, false);
+    const content = this.bodyContent?.nativeElement;
+    const position = content && this.notesInput?.nativeElement.getLocationRelativeTo(content);
+    const lastVisibleOffset = position ? Math.max(0, position.y - 12) : scroll.scrollableHeight;
+    const offset = Math.min(scroll.scrollableHeight, lastVisibleOffset);
+    if (Math.abs(scroll.verticalOffset - offset) > 1) {
+      scroll.scrollToVerticalOffset(offset, true);
     }
   }
 
