@@ -23,6 +23,21 @@
         <StackLayout #bodyContent [paddingBottom]="notesBottomPadding">
           <Label [text]="'Order #' + order.number" class="section-title"></Label>
 
+          <StackLayout class="work-type-field">
+            <Label text="Base Work Type" class="input-label"></Label>
+            <MenuButton
+              class="selector"
+              [class.placeholder]="!workTypeLabel"
+              [text]="isLoadingWorkTypes ? 'Loading work types…' : (workTypeLabel || 'Select a work type') + '  ▾'"
+              [options]="workTypeOptions"
+              [isEnabled]="!isLoading && workTypeOptions.length > 0"
+              textAlignment="left"
+              horizontalAlignment="stretch"
+              (selected)="selectWorkType($event)">
+            </MenuButton>
+            <Label *ngIf="workTypeStatus" [text]="workTypeStatus" textWrap="true" class="work-type-status"></Label>
+          </StackLayout>
+
           <ActivityIndicator
             [busy]="isLoadingOptions"
             [visibility]="isLoadingOptions ? 'visible' : 'collapse'"

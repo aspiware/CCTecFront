@@ -2,10 +2,11 @@ import { ChangeDetectorRef, Component, ElementRef, NO_ERRORS_SCHEMA, OnDestroy, 
 import { ModalDialogParams, NativeScriptCommonModule } from '@nativescript/angular';
 import { Dialogs, ScrollView, StackLayout, TextView, Utils, isIOS } from '@nativescript/core';
 import { clearTimeout, setTimeout } from '@nativescript/core/timer';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, Subscription } from 'rxjs';
 import { QuantityStepperComponent } from '../../../shared/components/quantity-stepper/quantity-stepper.component';
 import { Item } from '../../../shared/components/menu-button/item';
-import { MenuEvent } from '../../../shared/components/menu-button';
+import { MenuButtonAction, MenuEvent } from '../../../shared/components/menu-button';
+import { EzeePayRateService } from '../settings/ezee-pay-rate.service';
 import { EzeeOrderChargeUpdate, EzeeOrderListItem, EzeePricingItem } from './ezee-order.model';
 import { EzeeOrdersService } from './ezee-orders.service';
 
@@ -22,7 +23,7 @@ interface EditableCharge {
   imports: [NativeScriptCommonModule, QuantityStepperComponent],
   schemas: [NO_ERRORS_SCHEMA],
   templateUrl: './ezee-edit-order.component.html',
-  styleUrl: '../../../edit-job/edit-job.component.scss',
+  styleUrls: ['../../../edit-job/edit-job.component.scss', './ezee-edit-order.component.scss'],
 })
 export class EzeeEditOrderComponent implements OnInit, OnDestroy {
   public readonly order: EzeeOrderListItem;
@@ -33,11 +34,17 @@ export class EzeeEditOrderComponent implements OnInit, OnDestroy {
   public optionsError = '';
   public noteText = '';
   public canEditNotes = false;
+  public workTypeOptions: MenuButtonAction[] = [];
+  public workTypeLabel = '';
+  public workTypeStatus = '';
+  public isLoadingWorkTypes = false;
   public notesBottomPadding = 12;
   @ViewChild('bodyScroll') private bodyScroll?: ElementRef<ScrollView>;
   @ViewChild('bodyContent') private bodyContent?: ElementRef<StackLayout>;
   @ViewChild('notesInput') private notesInput?: ElementRef<TextView>;
   private notesScrollTimer?: ReturnType<typeof setTimeout>;
+  private workTypesRequest?: Subscription;
+  private originalWorkTypeLabel = '';
   private savedNote = '';
   private readonly originalCharges: string;
   public mainMenu: Item = {
@@ -60,9 +67,13 @@ export class EzeeEditOrderComponent implements OnInit, OnDestroy {
   public constructor(
     private modalParams: ModalDialogParams,
     private ordersService: EzeeOrdersService,
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
+    private payRateService: EzeePayRateService
   ) {
     this.order = this.modalParams.context;
+    this.originalWorkTypeLabel = this.order?.pricing?.base?.description
+      || this.order?.workTypeDescription || this.order?.workType || '';
+    this.workTypeLabel = this.originalWorkTypeLabel;
     this.charges = this.buildCharges(this.order?.pricing?.extras || []);
     this.originalCharges = JSON.stringify(this.getChargeUpdates());
     this.syncChargeRows();
@@ -70,10 +81,12 @@ export class EzeeEditOrderComponent implements OnInit, OnDestroy {
 
   public ngOnInit(): void {
     this.loadChargeOptions();
+    this.loadWorkTypes();
   }
 
   public ngOnDestroy(): void {
     this.cancelNotesScroll();
+    this.workTypesRequest?.unsubscribe();
   }
 
   public get totalPrice(): number {
@@ -91,6 +104,16 @@ export class EzeeEditOrderComponent implements OnInit, OnDestroy {
 
   public updateQuantity(charge: EditableCharge, quantity: number): void {
     charge.quantity = Math.max(0, Math.floor(Number(quantity || 0)));
+  }
+
+  public selectWorkType(event: MenuEvent): void {
+    const selected = this.workTypeOptions[event.index];
+    if (selected && !this.isLoading) {
+      Utils.dismissKeyboard();
+      this.workTypeLabel = selected.name;
+      this.workTypeStatus = selected.name === this.originalWorkTypeLabel ? '' : 'Preview only';
+      this.cdr.detectChanges();
+    }
   }
 
   public closeModal(): void {
@@ -185,6 +208,36 @@ export class EzeeEditOrderComponent implements OnInit, OnDestroy {
       .filter((charge) => charge.quantity > 0)
       .map((charge) => ({ code: charge.code, quantity: charge.quantity }))
       .sort((left, right) => left.code.localeCompare(right.code));
+  }
+
+  private loadWorkTypes(): void {
+    this.isLoadingWorkTypes = true;
+    this.workTypesRequest = this.payRateService.getPayRates().subscribe({
+      next: (response) => {
+        const baseWorkTypes = (response?.data?.rates ?? []).filter(
+          (rate) => rate.category === 'base' && rate.selectionMode === 'automatic'
+        );
+        const basePayCode = this.order?.pricing?.base?.code;
+        const current = baseWorkTypes.find((rate) =>
+          basePayCode ? rate.payCode === basePayCode : rate.code === this.order?.workType
+        );
+        if (current) {
+          this.originalWorkTypeLabel = current.name;
+          this.workTypeLabel = current.name;
+        }
+        this.workTypeOptions = baseWorkTypes.map(({ name }) => ({ name }));
+        this.workTypeStatus = response?.error
+          ? response.message || 'Unable to load work types.'
+          : this.workTypeOptions.length ? '' : 'No base work types available.';
+        this.isLoadingWorkTypes = false;
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        this.workTypeStatus = 'Unable to load work types.';
+        this.isLoadingWorkTypes = false;
+        this.cdr.detectChanges();
+      },
+    });
   }
 
   private loadChargeOptions(): void {

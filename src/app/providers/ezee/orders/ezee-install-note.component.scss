@@ -1,3 +1,5 @@
+@use 'ezee-order-selector' as selector;
+
 .modal-root {
   width: 100%;
   height: 100%;
@@ -64,33 +66,13 @@
   padding: 0 2 12;
 }
 
-.input-label {
-  margin: 10 2 4;
-  font-size: 13;
-  font-weight: 600;
-}
-
 .input,
-.text-area,
-.selector {
-  padding: 0 12;
-  border-width: 1;
-  border-color: rgba(142, 142, 147, 0.45);
-  border-radius: 9;
-  background-color: rgba(126, 151, 185, 0.1);
-  font-size: 14;
+.text-area {
+  @include selector.field-surface;
 }
 
 .input {
   height: 46;
-}
-
-.selector {
-  height: 46;
-}
-
-.placeholder {
-  opacity: 0.5;
 }
 
 .switch-row {
