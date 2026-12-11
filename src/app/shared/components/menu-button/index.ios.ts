@@ -37,6 +37,7 @@ export class MenuButton extends MenuButtonBase {
     }
 
     if (typeof button.performPrimaryAction === 'function' && button.menu) {
+      button.preferredMenuElementOrder = UIContextMenuConfigurationElementOrder.Fixed;
       button.performPrimaryAction();
       return true;
     }
