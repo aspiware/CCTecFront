@@ -7,8 +7,9 @@
         <StackLayout col="0">
           <Label text="Finalize Order" class="modal-title"></Label>
           <Label [text]="'Order #' + order.number" class="order-number"></Label>
+          <Label [text]="order.address?.trim() || 'Address unavailable'" textWrap="true" class="order-address"></Label>
         </StackLayout>
-        <Label col="1" text="&#xf00d;" class="fas close-button" (tap)="cancel()"></Label>
+        <Label col="1" text="&#xf00d;" class="fas close-button" verticalAlignment="top" (tap)="cancel()"></Label>
       </GridLayout>
 
       <ScrollView row="1" class="reasons-scroll">
@@ -45,7 +46,7 @@
           col="1"
           text="Finalize"
           class="footer-button primary-button"
-          [isEnabled]="!!selectedReason"
+          [isEnabled]="!!selectedReason && !!order.number"
           (tap)="continue()">
         </Button>
       </GridLayout>

@@ -3,7 +3,7 @@ import { ModalDialogService, NativeScriptCommonModule, RouterExtensions } from '
 import { ReportBugComponent } from '../../../report-bug/report-bug.component';
 import { Application, Color, EventData, ObservableArray, Page, Screen, SegmentedBar, SegmentedBarItem, Utils, alert } from '@nativescript/core';
 import { NativeScriptUIListViewModule } from 'nativescript-ui-listview/angular';
-import { finalize, firstValueFrom, map, Subscription } from 'rxjs';
+import { catchError, EMPTY, finalize, firstValueFrom, map, Subscription, switchMap } from 'rxjs';
 import { EzeeOrdersService } from './ezee-orders.service';
 import { EzeeOrderListItem } from './ezee-order.model';
 import { MenuEvent } from '../../../shared/components/menu-button/common';
@@ -14,7 +14,7 @@ import { CustomerInfoComponent } from '../../../customer-info/customer-info.comp
 import { EzeeEditOrderComponent } from './ezee-edit-order.component';
 import { EzeeOrderHistoryComponent } from './ezee-order-history.component';
 import { AddNoteComponent } from '../../../add-note/add-note.component';
-import { EzeeFinalizeOrderComponent } from './ezee-finalize-order.component';
+import { EzeeFinalizeOrderComponent, EzeeFinalizeOrderSelection } from './ezee-finalize-order.component';
 import { EzeeFinalizeReason } from './ezee-order.model';
 import { EzeeSummaryService } from '../home/ezee-summary.service';
 import { EzeeOrderEquipmentComponent } from './ezee-order-equipment.component';
@@ -129,6 +129,11 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
   private readonly loadingCustomerOrders = new Set<string>();
   private readonly finalizingOrders = new Set<string>();
   private readonly updatingStatusOrders = new Set<string>();
+  private readonly openOrderMenus = new WeakMap<EventData['object'], {
+    orderNumber: string;
+    orders: ObservableArray<EzeeOrderListItem>;
+  }>();
+  private isFinalizeModalOpen = false;
   private timestampPhotoOrderNumber?: string;
   private continuousPhotoOrderNumber?: string;
   private screenshotOrderNumber?: string;
@@ -517,14 +522,33 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
     this.showUnavailable('Lunch actions are not connected for Ezee Fiber yet.');
   }
 
-  public onSelectedOrderMenu(event: MenuEvent, order: EzeeOrderListItem): void {
+  public onOrderMenuOpened(event: EventData, order: EzeeOrderListItem): void {
+    if (this.isLoading || !order?.number) {
+      this.openOrderMenus.delete(event.object);
+      return;
+    }
+    this.openOrderMenus.set(event.object, { orderNumber: order.number, orders: this.orders });
     this.selectOrder(order);
+  }
+
+  public onSelectedOrderMenu(event: MenuEvent & EventData, order: EzeeOrderListItem): void {
+    const openedMenu = this.openOrderMenus.get(event.object);
+    this.openOrderMenus.delete(event.object);
     const option = this.orderMenu.options[event?.index];
     const childIndex = event?.path?.[1];
     const selected = childIndex === undefined ? option : option?.children?.[childIndex];
     if (selected?.children?.length) {
       return;
     }
+    if (selected?.name === 'Finalize') {
+      if (this.isLoading || !openedMenu || openedMenu.orders !== this.orders || openedMenu.orderNumber !== order?.number) {
+        this.showFinalizeReviewMessage();
+        return;
+      }
+      this.openFinalizeModal(order);
+      return;
+    }
+    this.selectOrder(order);
     switch (selected?.name) {
       case 'Go Enroute':
         this.setOrderEnroute(order);
@@ -546,9 +570,6 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
         return;
       case 'TDF Template':
         this.openOspTicketTemplate(order, 'TDF');
-        return;
-      case 'Finalize':
-        this.openFinalizeModal(order);
         return;
     }
     this.showUnavailable(
@@ -638,16 +659,18 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
     });
   }
 
-  public openFinalizeModal(order: EzeeOrderListItem): void {
-    if (!order || this.isOrderMenuLoading(order)) {
+  private openFinalizeModal(order: EzeeOrderListItem): void {
+    if (!order.number || this.isLoading || this.isFinalizeModalOpen || this.isOrderMenuLoading(order)) {
       return;
     }
     this.selectOrder(order);
 
-    const selectedReason = this.selectedFinalizeReasons.get(order.number);
+    const orderToFinalize = { ...order };
+    const ordersAtOpen = this.orders;
+    const selectedReason = this.selectedFinalizeReasons.get(orderToFinalize.number);
     const options: any = {
       context: {
-        order,
+        order: orderToFinalize,
         selectedReasonId: selectedReason?.reasonId,
       },
       viewContainerRef: this.vcRef,
@@ -661,11 +684,19 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
       },
     };
 
-    this.modalService.showModal(EzeeFinalizeOrderComponent, options).then((result) => {
-      if (result?.reason && Number.isFinite(Number(result?.reasonId))) {
-        const selectedReason = result as EzeeFinalizeReason;
-        this.selectedFinalizeReasons.set(order.number, selectedReason);
-        this.finalizeOrder(order, selectedReason);
+    this.isFinalizeModalOpen = true;
+    this.modalService.showModal(EzeeFinalizeOrderComponent, options).then((result?: EzeeFinalizeOrderSelection) => {
+      if (!result || this.subscriptions.closed) {
+        return;
+      }
+      if (this.isLoading || ordersAtOpen !== this.orders || result.orderNumber !== orderToFinalize.number) {
+        this.showFinalizeReviewMessage();
+        return;
+      }
+      const reason = result.reason;
+      if (reason?.reason && Number.isFinite(Number(reason.reasonId))) {
+        this.selectedFinalizeReasons.set(orderToFinalize.number, reason);
+        this.finalizeOrder(orderToFinalize, reason);
       }
     }).catch((error) => {
       console.log('[EzeeOrders] Failed to open finalize modal', error);
@@ -674,6 +705,16 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
         message: 'Unable to open the finalize options.',
         okButtonText: 'OK',
       });
+    }).finally(() => {
+      this.isFinalizeModalOpen = false;
+    });
+  }
+
+  private showFinalizeReviewMessage(): void {
+    void alert({
+      title: 'Finalize Order',
+      message: 'Open the order menu again and verify the order number and address before finalizing.',
+      okButtonText: 'OK',
     });
   }
 
@@ -1568,30 +1609,39 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
   }
 
   private saveOrderNote(order: EzeeOrderListItem, comment: string): void {
-    this.addingNoteOrders.add(order.number);
+    const orderNumber = order.number;
+    this.addingNoteOrders.add(orderNumber);
     this.cdr.detectChanges();
 
-    this.ordersService.addNote(order.number, comment).pipe(
-      finalize(() => {
-        this.addingNoteOrders.delete(order.number);
-        this.cdr.detectChanges();
-      })
-    ).subscribe({
-      next: (response) => {
+    this.subscriptions.add(this.ordersService.addNote(orderNumber, comment).pipe(
+      switchMap((response) => {
         if (response?.error) {
           alert({
             title: 'Add Note',
             message: response?.message || 'Unable to add the note.',
             okButtonText: 'OK',
           });
-          return;
+          return EMPTY;
         }
         alert({
           title: 'Note Added',
           message: response?.message || 'Work order note added successfully.',
           okButtonText: 'OK',
         });
-        this.reloadOrders();
+        return this.ordersService.getOrderNotes(orderNumber).pipe(catchError(() => EMPTY));
+      }),
+      finalize(() => {
+        this.addingNoteOrders.delete(orderNumber);
+        if (!this.subscriptions.closed) {
+          this.cdr.detectChanges();
+        }
+      })
+    ).subscribe({
+      next: ({ error, data }) => {
+        const currentOrder = this.allOrders.find(({ number }) => number === orderNumber);
+        if (!error && currentOrder && String(data?.number) === orderNumber && Array.isArray(data.notes)) {
+          currentOrder.notes = data.notes;
+        }
       },
       error: (error) => {
         const message = String(
@@ -1599,7 +1649,7 @@ export class EzeeOrdersComponent implements OnInit, OnDestroy {
         );
         alert({ title: 'Add Note', message, okButtonText: 'OK' });
       },
-    });
+    }));
   }
 
   private finalizeOrder(order: EzeeOrderListItem, selectedReason: EzeeFinalizeReason): void {

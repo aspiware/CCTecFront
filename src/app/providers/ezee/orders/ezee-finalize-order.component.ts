@@ -2,6 +2,11 @@ import { Component, NO_ERRORS_SCHEMA } from '@angular/core';
 import { ModalDialogParams, NativeScriptCommonModule } from '@nativescript/angular';
 import { EzeeFinalizeReason, EzeeOrderListItem } from './ezee-order.model';
 
+export interface EzeeFinalizeOrderSelection {
+  orderNumber: string;
+  reason: EzeeFinalizeReason;
+}
+
 @Component({
   standalone: true,
   selector: 'app-ezee-finalize-order',
@@ -41,9 +46,13 @@ export class EzeeFinalizeOrderComponent {
   }
 
   public continue(): void {
-    if (!this.selectedReason) {
+    if (!this.selectedReason || !this.order.number) {
       return;
     }
-    this.modalParams.closeCallback(this.selectedReason);
+    const selection: EzeeFinalizeOrderSelection = {
+      orderNumber: this.order.number,
+      reason: this.selectedReason,
+    };
+    this.modalParams.closeCallback(selection);
   }
 }

@@ -189,8 +189,9 @@
                   [sfIconName]="'bolt.circle'"
                   [imageInsets]="{ top: 0, left: 0, bottom: 0, right: 0 }"
                   [options]="orderMenu.options"
+                  [isEnabled]="!isLoading"
                   (tap)="markActionTap(order, 'order-menu')"
-                  (menuOpened)="selectOrder(order)"
+                  (menuOpened)="onOrderMenuOpened($event, order)"
                   (selected)="onSelectedOrderMenu($event, order)">
                 </MenuButton>
               </StackLayout>
