@@ -1,7 +1,7 @@
 import { ChangeDetectorRef, Component, NO_ERRORS_SCHEMA, OnDestroy, OnInit } from '@angular/core';
 import { ModalDialogParams, NativeScriptCommonModule } from '@nativescript/angular';
 import { CoreTypes, Utils, View } from '@nativescript/core';
-import { enableLocationRequest, getCurrentLocation } from '@nativescript/geolocation';
+import { enableLocationRequest, getCurrentLocation, type Location } from '@nativescript/geolocation';
 import { CameraUpdate, Coordinate, GoogleMap, MapReadyEvent, MapTapEvent, MapType, Marker, Polyline } from '@nativescript/google-maps';
 import { GoogleMapsModule } from '@nativescript/google-maps/angular';
 import { MenuButton, MenuEvent } from '../../../shared/components/menu-button';
@@ -13,6 +13,9 @@ const DROP_MARKERS = [
   { type: 'flowerPot', label: 'Flower pot', color: '#A26DE8' },
   { type: 'nid', label: 'NID', color: '#E5484D' },
 ] as const;
+
+const RECENT_LOCATION_MAX_AGE_MS = 30_000;
+const RECENT_LOCATION_MAX_ACCURACY_METERS = 50;
 
 type DropMarkerType = (typeof DROP_MARKERS)[number]['type'];
 type DropMarker = (typeof DROP_MARKERS)[number] & { position: Coordinate; measurement: string };
@@ -152,16 +155,17 @@ export class EzeeSatelliteMapComponent implements OnInit, OnDestroy {
       this.hasLocationPermission = true;
       this.enableDeviceLocation();
 
-      let location: Coordinate;
-      try {
-        location = await this.readDeviceLocation(CoreTypes.Accuracy.high);
-      } catch {
-        if (this.destroyed) {
-          return;
+      let location = await this.readRecentDeviceLocation();
+      if (!location && !this.destroyed) {
+        try {
+          location = await this.readDeviceLocation(CoreTypes.Accuracy.high, 8_000);
+        } catch {
+          if (!this.destroyed) {
+            location = await this.readDeviceLocation(CoreTypes.Accuracy.any, 7_000);
+          }
         }
-        location = await this.readDeviceLocation(CoreTypes.Accuracy.any);
       }
-      if (!this.destroyed) {
+      if (location && !this.destroyed) {
         this.location = location;
         this.centerOnDevice();
       }
@@ -177,11 +181,36 @@ export class EzeeSatelliteMapComponent implements OnInit, OnDestroy {
     }
   }
 
-  private async readDeviceLocation(desiredAccuracy: number): Promise<Coordinate> {
+  private async readRecentDeviceLocation(): Promise<Coordinate | undefined> {
+    try {
+      const cached = __IOS__
+        ? CLLocationManager.new().location
+        : await getCurrentLocation({ maximumAge: RECENT_LOCATION_MAX_AGE_MS, timeout: 0 });
+      if (!cached) {
+        return;
+      }
+
+      const age = Date.now() - cached.timestamp.getTime();
+      if (!Number.isFinite(age) || age < 0 || age > RECENT_LOCATION_MAX_AGE_MS
+        || !Number.isFinite(cached.horizontalAccuracy) || cached.horizontalAccuracy < 0
+        || cached.horizontalAccuracy > RECENT_LOCATION_MAX_ACCURACY_METERS) {
+        return;
+      }
+
+      const { latitude, longitude } = __IOS__ ? (cached as CLLocation).coordinate : (cached as Location);
+      if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
+        return { lat: latitude, lng: longitude };
+      }
+    } catch {
+      // The system may have no recent fix yet.
+    }
+  }
+
+  private async readDeviceLocation(desiredAccuracy: number, timeout: number): Promise<Coordinate> {
     const { latitude, longitude } = await getCurrentLocation({
       desiredAccuracy,
       maximumAge: 5000,
-      timeout: 15000,
+      timeout,
     });
     if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
       throw new Error('Invalid device coordinates.');
