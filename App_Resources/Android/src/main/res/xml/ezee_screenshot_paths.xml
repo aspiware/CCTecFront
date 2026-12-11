@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
 	<cache-path name="ezee_order_screenshots" path="ezee-order-screenshots/"/>
+	<cache-path name="ezee_aerial_pics" path="ezee-aerial-pics/"/>
 	<files-path name="ezee_timestamp_photos" path="ezee-timestamp-photos/"/>
 </paths>

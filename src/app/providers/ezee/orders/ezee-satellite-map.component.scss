@@ -17,6 +17,17 @@
   font-weight: 700;
 }
 
+.capture-button {
+  min-height: 40;
+  margin: 0;
+  padding: 0 10;
+  border-radius: 10;
+  background-color: rgba(142, 142, 147, 0.18);
+  font-size: 13;
+  font-weight: 600;
+  text-transform: none;
+}
+
 .close-button {
   width: 36;
   height: 36;

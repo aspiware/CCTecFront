@@ -1,8 +1,10 @@
 <GridLayout rows="auto,auto,*,auto" class="satellite-screen">
-  <GridLayout row="0" columns="*,auto" class="satellite-header">
+  <GridLayout row="0" columns="*,auto,auto" class="satellite-header">
     <Label text="Satellite Map" class="satellite-title" verticalAlignment="middle"></Label>
-    <Button col="1" text="&#xf00d;" class="fas close-button" accessibilityLabel="Close Satellite Map"
-      (tap)="close()"></Button>
+    <Button col="1" [text]="isCapturing ? 'Capturing…' : 'Capture &amp; Share'" class="capture-button"
+      [isEnabled]="isMapRendered && !isCapturing" (tap)="captureAndShare(satelliteMap)"></Button>
+    <Button col="2" text="&#xf00d;" class="fas close-button" accessibilityLabel="Close Satellite Map"
+      [isEnabled]="!isCapturing" (tap)="close()"></Button>
   </GridLayout>
 
   <GridLayout row="1" columns="*,auto" *ngIf="isLocating || locationError" class="location-status">
@@ -18,9 +20,10 @@
         [left]="menu.left" [top]="menu.top" [accessible]="false" recycleNativeView="never"
         (layoutChanged)="onMarkerAnchorLayout(menu, anchor)" (selected)="onMarkerSelected($event, menu)"></MenuButton>
     </AbsoluteLayout>
-    <MapView
+    <MapView #satelliteMap
       [lat]="location?.lat ?? 0" [lng]="location?.lng ?? 0" [zoom]="location ? 19 : 2"
       [preventDefaultMarkerTapBehavior]="true"
+      (mapLoaded)="onMapRendered()" (tileRenderingEnd)="onMapRendered()"
       (ready)="onMapReady($event)" (mapTap)="onMapTap($event, markerMenuLayer)"></MapView>
   </GridLayout>
 

@@ -6,7 +6,7 @@ import {
   NativeScriptCommonModule,
   NativeScriptFormsModule,
 } from '@nativescript/angular';
-import { alert, Application, isAndroid, isIOS, Utils } from '@nativescript/core';
+import { alert, Application, File, isAndroid, isIOS, Utils } from '@nativescript/core';
 import { MenuButtonAction, MenuEvent } from '../../../shared/components/menu-button/common';
 import { finalize, Subscription } from 'rxjs';
 import {
@@ -17,6 +17,8 @@ import { EzeeOrdersService } from './ezee-orders.service';
 import { UsersService } from '../../../shared/services/users.service';
 import { QuantityStepperComponent } from '../../../shared/components/quantity-stepper/quantity-stepper.component';
 import { EzeeSatelliteMapComponent } from './ezee-satellite-map.component';
+import { aerialPicPath } from './ezee-aerial-pic';
+import { shareEzeeImage } from '../ezee-file';
 
 @Component({
   standalone: true,
@@ -31,6 +33,7 @@ export class EzeeOspTicketComponent implements OnInit, OnDestroy {
   public readonly isTdf: boolean;
   public readonly obstacleOptions: MenuButtonAction[] =
     ['None', 'Driveway', 'Street', 'Sidewalk', 'Other'].map(name => ({ name }));
+  public aerialPicOptions: MenuButtonAction[] = [];
   public readonly title: string;
   public readonly tdfFields: Array<{ label: string; value: string; hint?: string; control?: 'easement' | 'footage' | 'toggle' | 'obstacles' }>;
   public fields: EzeeOspTicketFields = this.emptyFields();
@@ -73,6 +76,7 @@ export class EzeeOspTicketComponent implements OnInit, OnDestroy {
 
   public ngOnInit(): void {
     if (this.isTdf) {
+      this.refreshAerialPicOptions();
       this.updatePreview();
     } else {
       this.loadTemplate();
@@ -90,7 +94,32 @@ export class EzeeOspTicketComponent implements OnInit, OnDestroy {
     this.modalParams.closeCallback();
   }
 
-  public async openSatelliteMap(): Promise<void> {
+  public async onAerialPicSelected({ index }: MenuEvent): Promise<void> {
+    if (index === 0) {
+      await this.openSatelliteMap();
+    } else if (index === 1) {
+      this.dismissKeyboard();
+      try {
+        const filePath = aerialPicPath(this.order.number);
+        if (!File.exists(filePath) || !shareEzeeImage(filePath, 'Share Aerial Pic', 'image/png')) {
+          throw new Error('No aerial picture is available to share.');
+        }
+      } catch {
+        this.refreshAerialPicOptions();
+        this.cdr.markForCheck();
+        await alert({ title: 'Aerial Pic', message: 'Unable to share the aerial picture.', okButtonText: 'OK' });
+      }
+    }
+  }
+
+  private refreshAerialPicOptions(): void {
+    this.aerialPicOptions = [
+      { name: 'Create' },
+      { name: 'Share', disabled: !this.order.number || !File.exists(aerialPicPath(this.order.number)) },
+    ];
+  }
+
+  private async openSatelliteMap(): Promise<void> {
     if (!this.isTdf || this.isSatelliteMapOpen) {
       return;
     }
@@ -99,6 +128,7 @@ export class EzeeOspTicketComponent implements OnInit, OnDestroy {
     this.isSatelliteMapOpen = true;
     try {
       await this.modalService.showModal(EzeeSatelliteMapComponent, {
+        context: { orderNumber: this.order.number },
         viewContainerRef: this.viewContainerRef,
         animated: true,
         fullscreen: true,
@@ -114,6 +144,7 @@ export class EzeeOspTicketComponent implements OnInit, OnDestroy {
       });
     } finally {
       this.isSatelliteMapOpen = false;
+      this.refreshAerialPicOptions();
       this.cdr.markForCheck();
     }
   }

@@ -3,15 +3,13 @@
     <StackLayout row="0" col="0" class="backdrop" (tap)="close()"></StackLayout>
 
     <GridLayout row="0" col="0" rows="auto,*,auto" class="modal-card">
-      <GridLayout row="0" rows="auto,auto" columns="*,auto" class="header">
+      <GridLayout row="0" columns="*,auto" class="header">
         <StackLayout col="0" marginRight="12">
           <Label [text]="title" class="modal-title"></Label>
           <Label [text]="'Order #' + order.number" class="order-number"></Label>
         </StackLayout>
         <Button col="1" text="&#xf00d;" class="fas close-button" [accessibilityLabel]="'Close ' + title"
           verticalAlignment="center" (tap)="close()"></Button>
-        <Button *ngIf="isTdf" row="1" colSpan="2" horizontalAlignment="left" class="map-button"
-          text="Satellite Map" [isEnabled]="!isSatelliteMapOpen" (tap)="openSatelliteMap()"></Button>
       </GridLayout>
 
       <GridLayout row="1" rows="*" columns="*">
@@ -77,13 +75,20 @@
                   </StackLayout>
                 </GridLayout>
                 <ng-template #regularField>
-                <TextView *ngIf="field.label === 'Issue' || field.label === 'Tech Notes'; else singleLine"
-                  [(ngModel)]="field.value" (ngModelChange)="updatePreview()" (focus)="onInputTap()" (touch)="onInputTap()"
-                  class="text-area"></TextView>
-                <ng-template #singleLine>
-                  <TextField [(ngModel)]="field.value" (ngModelChange)="updatePreview()" (focus)="onInputTap()" (tap)="onInputTap()"
-                    [hint]="field.hint || ''" returnKeyType="done" (returnPress)="dismissKeyboard()" class="input"></TextField>
-                </ng-template>
+                  <GridLayout *ngIf="field.label === 'Job #'; else otherField" columns="*,auto">
+                    <ng-container *ngTemplateOutlet="singleLine"></ng-container>
+                    <MenuButton col="1" class="map-button" text="Aerial Pic" [options]="aerialPicOptions"
+                      [isEnabled]="!isSatelliteMapOpen" (selected)="onAerialPicSelected($event)"></MenuButton>
+                  </GridLayout>
+                  <ng-template #otherField>
+                    <TextView *ngIf="field.label === 'Issue' || field.label === 'Tech Notes'; else singleLine"
+                      [(ngModel)]="field.value" (ngModelChange)="updatePreview()" (focus)="onInputTap()" (touch)="onInputTap()"
+                      class="text-area"></TextView>
+                  </ng-template>
+                  <ng-template #singleLine>
+                    <TextField [(ngModel)]="field.value" (ngModelChange)="updatePreview()" (focus)="onInputTap()" (tap)="onInputTap()"
+                      [hint]="field.hint || ''" returnKeyType="done" (returnPress)="dismissKeyboard()" class="input"></TextField>
+                  </ng-template>
                 </ng-template>
                 </ng-container>
               </StackLayout>

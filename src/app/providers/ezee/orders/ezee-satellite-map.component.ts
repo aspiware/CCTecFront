@@ -1,12 +1,14 @@
 import { ChangeDetectorRef, Component, NO_ERRORS_SCHEMA, OnDestroy, OnInit } from '@angular/core';
 import { ModalDialogParams, NativeScriptCommonModule } from '@nativescript/angular';
-import { CoreTypes, Utils, View } from '@nativescript/core';
+import { alert, CoreTypes, Utils, View } from '@nativescript/core';
 import { enableLocationRequest, getCurrentLocation, type Location } from '@nativescript/geolocation';
 import { CameraUpdate, Coordinate, GoogleMap, MapReadyEvent, MapTapEvent, MapType, Marker, Polyline } from '@nativescript/google-maps';
 import { GoogleMapsModule } from '@nativescript/google-maps/angular';
 import { MenuButton, MenuEvent } from '../../../shared/components/menu-button';
 import { distanceInFeet } from '../../../shared/utils/map-distance';
 import { createDropMarkerIcon } from './ezee-drop-marker-icon';
+import { captureAerialPic } from './ezee-aerial-pic';
+import { shareEzeeImage } from '../ezee-file';
 
 const DROP_MARKERS = [
   { type: 'terminal', label: 'Terminal', color: '#F6B541' },
@@ -31,6 +33,8 @@ type MarkerMenuAnchor = { coordinate: Coordinate; left: number; top: number; ope
 })
 export class EzeeSatelliteMapComponent implements OnInit, OnDestroy {
   public isLocating = false;
+  public isMapRendered = false;
+  public isCapturing = false;
   public locationError = '';
   public location?: Coordinate;
   public dropMarkers: DropMarker[] = [];
@@ -64,6 +68,35 @@ export class EzeeSatelliteMapComponent implements OnInit, OnDestroy {
 
   public close(): void {
     this.modalParams.closeCallback();
+  }
+
+  public onMapRendered(): void {
+    this.isMapRendered = true;
+    this.cdr.markForCheck();
+  }
+
+  public async captureAndShare(mapView: View): Promise<void> {
+    const orderNumber = this.modalParams.context?.orderNumber;
+    if (!this.isMapRendered || this.isCapturing || this.destroyed || !orderNumber) {
+      return;
+    }
+
+    this.isCapturing = true;
+    try {
+      const filePath = await captureAerialPic(orderNumber, mapView);
+      if (!this.destroyed && !shareEzeeImage(filePath, 'Share Aerial Pic', 'image/png')) {
+        throw new Error('Unable to share the map screenshot.');
+      }
+    } catch {
+      if (!this.destroyed) {
+        await alert({ title: 'Aerial Pic', message: 'Unable to capture or share the map screenshot.', okButtonText: 'OK' });
+      }
+    } finally {
+      this.isCapturing = false;
+      if (!this.destroyed) {
+        this.cdr.markForCheck();
+      }
+    }
   }
 
   public onMapReady({ map }: MapReadyEvent): void {
