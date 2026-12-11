@@ -8,7 +8,7 @@ export class MenuButton extends MenuButtonBase {
       this.showPopup();
     });
   }
-  showPopup() {
+  showPopup(): boolean {
     const popupMenu = new android.widget.PopupMenu(
       Utils.android.getCurrentActivity(),
       this.android
@@ -83,5 +83,6 @@ export class MenuButton extends MenuButtonBase {
 
     this.notify({ eventName: "menuOpened", object: this });
     popupMenu.show();
+    return true;
   }
 }

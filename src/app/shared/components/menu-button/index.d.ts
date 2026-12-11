@@ -1,4 +1,6 @@
-import { Button, Property } from '@nativescript/core';
+import { MenuButtonBase } from './common';
 
 export { MenuEvent, MenuButtonAction } from './common';
-export declare class MenuButton extends Button {}
+export declare class MenuButton extends MenuButtonBase {
+  showPopup(): boolean;
+}

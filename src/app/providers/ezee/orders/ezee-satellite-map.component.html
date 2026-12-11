@@ -12,10 +12,17 @@
       (tap)="locateDevice()"></Button>
   </GridLayout>
 
-  <MapView row="2"
-    [lat]="location?.lat ?? 0" [lng]="location?.lng ?? 0" [zoom]="location ? 19 : 2"
-    [preventDefaultMarkerTapBehavior]="true"
-    (ready)="onMapReady($event)" (mapTap)="onMapTap($event)"></MapView>
+  <GridLayout row="2">
+    <AbsoluteLayout #markerMenuLayer [isPassThroughParentEnabled]="true" [iosOverflowSafeArea]="false">
+      <MenuButton *ngFor="let menu of markerMenuAnchors" #anchor class="marker-menu-anchor"
+        [left]="menu.left" [top]="menu.top" [accessible]="false" recycleNativeView="never"
+        (layoutChanged)="onMarkerAnchorLayout(menu, anchor)" (selected)="onMarkerSelected($event, menu)"></MenuButton>
+    </AbsoluteLayout>
+    <MapView
+      [lat]="location?.lat ?? 0" [lng]="location?.lng ?? 0" [zoom]="location ? 19 : 2"
+      [preventDefaultMarkerTapBehavior]="true"
+      (ready)="onMapReady($event)" (mapTap)="onMapTap($event, markerMenuLayer)"></MapView>
+  </GridLayout>
 
   <StackLayout row="3" class="drop-summary">
     <Label *ngIf="!dropMarkers.length" text="Tap the map to place a marker." class="drop-hint"></Label>

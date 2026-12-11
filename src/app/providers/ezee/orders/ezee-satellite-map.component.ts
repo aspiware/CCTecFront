@@ -1,9 +1,10 @@
 import { ChangeDetectorRef, Component, NO_ERRORS_SCHEMA, OnDestroy, OnInit } from '@angular/core';
 import { ModalDialogParams, NativeScriptCommonModule } from '@nativescript/angular';
-import { CoreTypes, Dialogs } from '@nativescript/core';
+import { CoreTypes, Utils, View } from '@nativescript/core';
 import { enableLocationRequest, getCurrentLocation } from '@nativescript/geolocation';
 import { CameraUpdate, Coordinate, GoogleMap, MapReadyEvent, MapTapEvent, MapType, Marker, Polyline } from '@nativescript/google-maps';
 import { GoogleMapsModule } from '@nativescript/google-maps/angular';
+import { MenuButton, MenuEvent } from '../../../shared/components/menu-button';
 import { distanceInFeet } from '../../../shared/utils/map-distance';
 import { createDropMarkerIcon } from './ezee-drop-marker-icon';
 
@@ -15,6 +16,7 @@ const DROP_MARKERS = [
 
 type DropMarkerType = (typeof DROP_MARKERS)[number]['type'];
 type DropMarker = (typeof DROP_MARKERS)[number] & { position: Coordinate; measurement: string };
+type MarkerMenuAnchor = { coordinate: Coordinate; left: number; top: number; opening: boolean };
 
 @Component({
   standalone: true,
@@ -29,9 +31,11 @@ export class EzeeSatelliteMapComponent implements OnInit, OnDestroy {
   public locationError = '';
   public location?: Coordinate;
   public dropMarkers: DropMarker[] = [];
+  public markerMenuAnchors: MarkerMenuAnchor[] = [];
+  private readonly markerMenuOptions = DROP_MARKERS.map(({ label }) => ({ name: label }));
   private destroyed = false;
   private hasLocationPermission = false;
-  private isSelectingMarker = false;
+  private markerMenuFrame?: number;
   private map?: GoogleMap;
   private routeLine?: Polyline;
   private readonly dropPoints: Partial<Record<DropMarkerType, Coordinate>> = {};
@@ -48,6 +52,8 @@ export class EzeeSatelliteMapComponent implements OnInit, OnDestroy {
 
   public ngOnDestroy(): void {
     this.destroyed = true;
+    this.cancelMarkerMenuOpening();
+    this.markerMenuAnchors = [];
     this.map = undefined;
     this.routeLine = undefined;
     this.nativeDropMarkers.clear();
@@ -71,27 +77,64 @@ export class EzeeSatelliteMapComponent implements OnInit, OnDestroy {
     this.updateDropRoute();
   }
 
-  public async onMapTap({ coordinate }: MapTapEvent): Promise<void> {
-    if (this.isSelectingMarker || this.destroyed) {
+  public onMapTap({ coordinate, object }: MapTapEvent, container: View): void {
+    if (!this.map || this.destroyed) {
       return;
     }
 
-    this.isSelectingMarker = true;
-    try {
-      const selection = await Dialogs.action({
-        title: 'Place a marker',
-        cancelButtonText: 'Cancel',
-        actions: DROP_MARKERS.map(({ label }) => label),
-      });
-      const marker = DROP_MARKERS.find(({ label }) => label === selection);
-      if (marker && !this.destroyed) {
-        this.dropPoints[marker.type] = coordinate;
-        this.updateDropRoute();
-        this.cdr.markForCheck();
-      }
-    } finally {
-      this.isSelectingMarker = false;
+    this.cancelMarkerMenuOpening();
+    const point = this.map.projection.pointForCoordinate(coordinate);
+    // Android projects to physical pixels and iOS projects to UIKit points.
+    const x = __ANDROID__ ? Utils.layout.toDeviceIndependentPixels(point.x) : point.x;
+    const y = __ANDROID__ ? Utils.layout.toDeviceIndependentPixels(point.y) : point.y;
+    const origin = (object as View).getLocationRelativeTo(container);
+    this.markerMenuAnchors = [{
+      coordinate,
+      left: x + (origin?.x ?? 0) - 0.5,
+      top: y + (origin?.y ?? 0) - 0.5,
+      opening: false,
+    }];
+    this.cdr.markForCheck();
+  }
+
+  public onMarkerAnchorLayout(menu: MarkerMenuAnchor, anchor: MenuButton): void {
+    if (this.markerMenuAnchors[0] !== menu || menu.opening || this.destroyed) {
+      return;
     }
+
+    menu.opening = true;
+    // Configure the new native menu after its anchor has been laid out at this tap.
+    this.markerMenuFrame = requestAnimationFrame(() => {
+      anchor.options = this.markerMenuOptions;
+      this.markerMenuFrame = requestAnimationFrame(() => {
+        this.markerMenuFrame = undefined;
+        if (!anchor.showPopup()) {
+          this.markerMenuAnchors = [];
+          this.cdr.markForCheck();
+        }
+      });
+    });
+  }
+
+  private cancelMarkerMenuOpening(): void {
+    if (this.markerMenuFrame !== undefined) {
+      cancelAnimationFrame(this.markerMenuFrame);
+      this.markerMenuFrame = undefined;
+    }
+  }
+
+  public onMarkerSelected({ index }: MenuEvent, menu: MarkerMenuAnchor): void {
+    if (this.markerMenuAnchors[0] !== menu || this.destroyed) {
+      return;
+    }
+
+    const marker = DROP_MARKERS[index];
+    if (marker) {
+      this.dropPoints[marker.type] = menu.coordinate;
+      this.updateDropRoute();
+    }
+    this.markerMenuAnchors = [];
+    this.cdr.markForCheck();
   }
 
   public async locateDevice(): Promise<void> {

@@ -14,8 +14,76 @@ import {
   spinnerOffsetYProperty
 } from './common';
 
+@NativeClass()
+class MenuPopoverDelegate extends NSObject implements UIPopoverPresentationControllerDelegate {
+  static ObjCProtocols = [UIPopoverPresentationControllerDelegate];
+
+  adaptivePresentationStyleForPresentationControllerTraitCollection(
+    _controller: UIPresentationController,
+    _traits: UITraitCollection
+  ): UIModalPresentationStyle {
+    return UIModalPresentationStyle.None;
+  }
+}
+
 export class MenuButton extends MenuButtonBase {
+  private static popoverDelegate?: MenuPopoverDelegate;
   private readonly menuOpenedActionIdentifier = 'com.cctec.menu-button.opened';
+
+  showPopup(): boolean {
+    const button = this.ios as UIButton | undefined;
+    if (!button?.window) {
+      return false;
+    }
+
+    if (typeof button.performPrimaryAction === 'function' && button.menu) {
+      button.performPrimaryAction();
+      return true;
+    }
+
+    return this.showActionPopover(button);
+  }
+
+  private showActionPopover(button: UIButton): boolean {
+    const options = this.options ?? [];
+    if (!options.length || options.some(({ children, confirm, toggle }) => children?.length || confirm || toggle)) {
+      return false;
+    }
+
+    let presenter = button.window.rootViewController;
+    while (presenter?.presentedViewController && !presenter.presentedViewController.beingDismissed) {
+      presenter = presenter.presentedViewController;
+    }
+    if (!presenter) {
+      return false;
+    }
+
+    const alert = UIAlertController.alertControllerWithTitleMessagePreferredStyle(null, null, UIAlertControllerStyle.ActionSheet);
+    alert.modalPresentationStyle = UIModalPresentationStyle.Popover;
+    const popover = alert.popoverPresentationController;
+    if (!popover) {
+      return false;
+    }
+
+    MenuButton.popoverDelegate ??= MenuPopoverDelegate.new() as MenuPopoverDelegate;
+    popover.delegate = MenuButton.popoverDelegate;
+    popover.sourceView = button;
+    popover.sourceRect = button.bounds;
+    popover.permittedArrowDirections = UIPopoverArrowDirection.Any;
+
+    options.forEach((option, index) => {
+      const style = option.destructive ? UIAlertActionStyle.Destructive : UIAlertActionStyle.Default;
+      const action = UIAlertAction.actionWithTitleStyleHandler(option.name, style, () => {
+        this.notify({ eventName: 'selected', object: this, index, path: [index] });
+      });
+      action.enabled = !option.disabled;
+      alert.addAction(action);
+    });
+    alert.addAction(UIAlertAction.actionWithTitleStyleHandler('Cancel', UIAlertActionStyle.Cancel, null));
+    this.notify({ eventName: 'menuOpened', object: this });
+    presenter.presentViewControllerAnimatedCompletion(alert, true, null);
+    return true;
+  }
 
   [optionsProperty.setNative](value: Array<MenuButtonAction>) {
     this.resetMenu();
